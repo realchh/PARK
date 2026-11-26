@@ -1,0 +1,7 @@
+# Install into a dedicated environment. Select a PyTorch CUDA wheel compatible
+# with the machine's driver first; see README and notebook. Tested API target:
+torch==2.6.0
+transformers==4.51.3
+numpy==2.2.5
+pandas==2.2.3
+matplotlib==3.10.1

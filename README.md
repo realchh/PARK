@@ -26,22 +26,40 @@ Auto-selection requires exactly one `NVIDIA RTX A6000`. Otherwise pass its UUID 
 `--gpu GPU-...`. An existing conflicting `CUDA_VISIBLE_DEVICES` is rejected to preserve
 scheduler allocations. PCI enumeration does not prove the driver exposes the GPU.
 
+On Debian/Ubuntu with Python 3.12, install virtual-environment support first if
+`python3 -m venv` reports that `ensurepip` is unavailable:
+
+```bash
+sudo apt-get update && sudo apt-get install python3.12-venv
+```
+
+This system-package installation requires administrator privileges. If you do not
+have sudo access, ask the host administrator to install `python3.12-venv`.
+
 Create a dedicated environment and install a driver-compatible CUDA PyTorch build.
 For a driver supporting CUDA 12.4, this is one installation option (otherwise select
 the appropriate wheel using [PyTorch's version instructions](https://pytorch.org/get-started/previous-versions/#v260)):
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
-python -m pip install -r benchmarks/requirements.txt
+python3 -m venv .venv && \
+.venv/bin/python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 && \
+.venv/bin/python -m pip install -r benchmarks/requirements.txt && \
+.venv/bin/python benchmarks/characterize.py --check-env
 ```
+
+The commands stop on failure and explicitly use the environment's interpreter;
+activation is optional. After installing the missing venv package, rerun this
+block even if an earlier failed attempt left a partial `.venv` directory. A missing
+`activate` script followed by `No module named pip` means environment creation
+failed; it does not mean the GPU is unavailable. `No module named torch` is expected
+until dependency installation succeeds. Do not run the benchmark until setup passes.
 
 Smoke test, then the initial full CPU/GPU run:
 
 ```bash
-python benchmarks/characterize.py --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --output results/smoke
-python benchmarks/characterize.py --output results/cpu-gpu-01
+.venv/bin/python benchmarks/characterize.py --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --output results/smoke
+# Run separately after the smoke test succeeds:
+.venv/bin/python benchmarks/characterize.py --output results/cpu-gpu-01
 ```
 
 The default model is `Qwen/Qwen2.5-Coder-7B` in FP16. The first run downloads it unless
@@ -52,7 +70,7 @@ Only Qwen2 full-attention models are supported by the pinned cache API.
 Optional disk run (replace the example mount with an actual local SSD path):
 
 ```bash
-python benchmarks/characterize.py --modes recompute gpu cpu disk --disk-dir /mnt/local-ssd/park --disk-cache fadvise --output results/disk-01
+.venv/bin/python benchmarks/characterize.py --modes recompute gpu cpu disk --disk-dir /mnt/local-ssd/park --disk-cache fadvise --output results/disk-01
 ```
 
 `fadvise` requests eviction of this run's own cache file; it does not guarantee cold

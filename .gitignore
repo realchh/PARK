@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Raw TraceLab database (160 MB, over GitHub's 100 MB limit).
+# Download syfi_coding_trace.duckdb from the uw-syfi/TraceLab v0.0.2 release into data/raw/.
+data/raw/
+
+# macOS
+.DS_Store
+
+# Full event exports are >100 MB; regenerate with scripts/export_events.py. The 200-session sample is kept.
+data/events/*.csv
+!data/events/*_n200.csv

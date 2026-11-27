@@ -1,0 +1,28 @@
+{
+  "idle_timeout_s": 180,
+  "q_values": [
+    0,
+    0.5,
+    1
+  ],
+  "shrink_values": [
+    1,
+    0.5
+  ],
+  "seed": 0,
+  "how_to_use": {
+    "closed": "keep a closed row when close_ticket <= q (evidence rows have close_ticket = 0, so they always fire)",
+    "typing": "fire at the message arrival minus shrink * warning_best_s (best) or shrink * warning_worst_s (worst)"
+  },
+  "sources": {
+    "idle_timeout_s": "ActivityWatch AFK watcher default timeout (3 min)",
+    "typing": "Step 4 typing model (Dhakal et al. 2018, Karat et al. 1999, keystroke-level model)",
+    "closed": "Step 5 close evidence; q has no data and is swept"
+  },
+  "away_summary": {
+    "fired": 16579,
+    "false_alarms": 1970,
+    "away_pauses": 18324,
+    "missed": 3715
+  }
+}

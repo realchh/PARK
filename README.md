@@ -241,3 +241,83 @@ constructs only basic events and **does not implement shrink handling**:
 ev = pd.read_csv("data/events/events_q0.5_best_shrink1_n200.csv")
 trace = [Event(r.time, r.kind, r.sid, int(r.append_tokens)) for r in ev.itertuples()]
 ```
+
+## Asynchronous prefetch lead times
+
+[Prefetch harness](benchmarks/characterize_prefetch.py) schedules KV restoration in
+a background thread on a CUDA transfer stream. A separate main-thread deadline
+represents request arrival. It compares GPU-resident reuse against advance notice
+of 0, 0.5, 1, and 2 times the **measured restore p95**. Zero lead is demand restoration
+using the same thread/stream machinery. No model inference occurs during the lead
+interval; concurrent-load interference is a later experiment.
+
+The default calibration comes from `results/cpu-gpu-01`; disk uses
+`results/disk-fadvise-01` or `results/disk-buffered-01`. The harness checks model,
+immutable revision, GPU UUID, dtype, suffix length, and complete/valid calibration
+status. It saves calibration file hashes. Run from the repository root:
+
+```bash
+.venv/bin/python benchmarks/characterize_prefetch.py --dry-run
+.venv/bin/python benchmarks/characterize_prefetch.py --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --output results/prefetch-cpu-smoke
+# After smoke validation, collect the CPU matrix (3,000 measured samples):
+.venv/bin/python benchmarks/characterize_prefetch.py --output results/prefetch-cpu-01
+```
+
+Disk smoke, then a separate disk matrix, using the same SSD path as characterization:
+
+```bash
+.venv/bin/python benchmarks/characterize_prefetch.py --tiers disk --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache --output results/prefetch-disk-smoke
+.venv/bin/python benchmarks/characterize_prefetch.py --tiers disk --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache --output results/prefetch-disk-01
+```
+
+Run GPU experiments sequentially. `--disk-cache buffered` selects the corresponding
+calibration; use a distinct output directory. `--local-files-only` prevents downloads
+if all model/tokenizer files for the pinned commit already exist locally.
+
+Raw JSONL records nominal and actual lead, arrival lateness, worker dispatch delay,
+restore completion, residual blocking, TTFT, and ready-prefix GPU holding time in
+MiB-seconds. Holding excludes partial residency/allocation during the copy and is
+not total GPU resource use. Disk reads retain OS byte counters and the original
+pageable-host staging path. Disk trials release any application CPU-cache seed.
+Copied/restored requests are checked against full-recompute logits outside timing.
+
+CPU scheduling/GIL delays can make a request arrive late and falsely suggest better
+overlap. Samples exceeding the default **2 ms arrival-lateness tolerance** remain in
+raw data but are excluded from latency summaries. Always inspect `late_arrivals`
+and `usable_samples` in `summary.csv`; metadata `complete` means numerical checks
+passed, not that every scheduling deadline was met. GPU baseline has no arrival
+deadline. Warmups are logged and excluded from summaries. A ready prefix may still
+incur Python dispatch/cache-wrapper overhead relative to the GPU baseline.
+
+This isolates prefetch readiness. It does not model false hints, cancellations,
+eviction, competing compute, request queues, or a production serving scheduler.
+vLLM validation follows collection of these measurements.
+
+## Aima's event dataset
+
+The dataset pipeline and committed artifacts were merged from
+`origin/aima` commit `fbc031fa719d8b9b623b956d6d7dd055dabbfff0` into this branch.
+[Provenance](data/events/provenance.json) records the initial selective import,
+including source details and SHA256 hashes. The [signal settings](data/signal_settings.json) describe the generated
+presence hints. Source activity is TraceLab v0.0.2; typing/away/close signals are
+model-derived experimental inputs, not observed user-presence telemetry.
+
+Audit the compressed dataset directly, without extracting its 117 MB CSV:
+
+```bash
+python3 benchmarks/audit_events.py
+```
+
+The default report is `results/dataset-audit-01/report.json`; choose a new `--output`
+to rerun. The audit ignores the archive's macOS metadata entry. It reports event
+counts, ordering, token accounting, shrink markers, logical cache sizes, and typing
+lead times; it does not run GPU inference or feed trace fields into the policy.
+
+The full dataset has 8,058 sessions and 1,386,496 events. About 97.3% of requests have
+logical retained-prefix counts above our measured 16K range. Token counts come from
+the source models, not the Qwen tokenizer. The CSV's `append_tokens` includes output
+growth, and shrink fields require explicit reconciliation. The exporter queries
+TraceLab `prefix_tokens` but does not export it. Do not silently treat cache growth
+as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace as
+the original workload. The current playground loader needs an adapter and explicit
+workload/calibration choices before full replay.

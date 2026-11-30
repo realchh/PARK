@@ -1,0 +1,29 @@
+{
+  "source_ref": "origin/aima",
+  "source_commit": "fbc031fa719d8b9b623b956d6d7dd055dabbfff0",
+  "repository": "git@github.com:realchh/PARK.git",
+  "files": [
+    {
+      "path": "data/events/events_q0.5_best_shrink1.csv.zip",
+      "sha256": "3ec0056ea7c0f1474047f2d7dc2daf840a3938c506ad56bace615cede2c17a8a",
+      "bytes": 17983669
+    },
+    {
+      "path": "data/events/events_q0.5_best_shrink1_n200.csv",
+      "sha256": "ed08d56c7e490e6ffb5cbd15ede9941b064ef592fea0be69047c228b6ebac431",
+      "bytes": 2797727
+    },
+    {
+      "path": "data/signal_settings.json",
+      "sha256": "c33db64b6850d5061acf4abcea0b3a317a872036172e8eafcc8fec9828b49914",
+      "bytes": 758
+    }
+  ],
+  "exporter_path": "scripts/export_events.py",
+  "exporter_git_blob": "f9457c4d84787228ccdb6b584a44628b9af3ab16",
+  "notes": [
+    "Selective file import; no branch checkout or merge.",
+    "Raw source is TraceLab v0.0.2; presence hints are synthesized/model-derived.",
+    "README on source branch says full archive is absent, but the committed archive is present."
+  ]
+}

@@ -1,0 +1,398 @@
+[
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 152.501765,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 150.33642,
+    "gpu_to_cpu_ms": 39.930723,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 151.581402,
+    "gpu_to_cpu_ms": 7.834209,
+    "disk_write_fsync_ms": 107.794664,
+    "disk_file_bytes": 58735918
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 1,
+    "mode": "disk",
+    "prefix_prefill_ms": 152.600961,
+    "gpu_to_cpu_ms": 7.765388,
+    "disk_write_fsync_ms": 121.539798,
+    "disk_file_bytes": 58735918
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 1,
+    "mode": "cpu",
+    "prefix_prefill_ms": 151.841188,
+    "gpu_to_cpu_ms": 7.78205,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 1,
+    "mode": "gpu",
+    "prefix_prefill_ms": 151.948409,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 1,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 2,
+    "mode": "cpu",
+    "prefix_prefill_ms": 154.585646,
+    "gpu_to_cpu_ms": 7.807005,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 2,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 2,
+    "mode": "gpu",
+    "prefix_prefill_ms": 154.333017,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 2,
+    "mode": "disk",
+    "prefix_prefill_ms": 153.480263,
+    "gpu_to_cpu_ms": 7.828487,
+    "disk_write_fsync_ms": 117.909251,
+    "disk_file_bytes": 58735918
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 635.840529,
+    "gpu_to_cpu_ms": 146.272395,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 630.763198,
+    "gpu_to_cpu_ms": 29.030478,
+    "disk_write_fsync_ms": 396.471533,
+    "disk_file_bytes": 234896686
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 637.363932,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 1,
+    "mode": "cpu",
+    "prefix_prefill_ms": 649.518864,
+    "gpu_to_cpu_ms": 28.982116,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 1,
+    "mode": "disk",
+    "prefix_prefill_ms": 638.534344,
+    "gpu_to_cpu_ms": 28.998687,
+    "disk_write_fsync_ms": 434.689784,
+    "disk_file_bytes": 234896686
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 1,
+    "mode": "gpu",
+    "prefix_prefill_ms": 635.670381,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 1,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 2,
+    "mode": "disk",
+    "prefix_prefill_ms": 655.680345,
+    "gpu_to_cpu_ms": 29.002056,
+    "disk_write_fsync_ms": 432.425829,
+    "disk_file_bytes": 234896686
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 2,
+    "mode": "cpu",
+    "prefix_prefill_ms": 636.689673,
+    "gpu_to_cpu_ms": 28.94982,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 2,
+    "mode": "gpu",
+    "prefix_prefill_ms": 635.614402,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 4096,
+    "batch": 2,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 1295.658392,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 1294.599757,
+    "gpu_to_cpu_ms": 267.939416,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 1289.169065,
+    "gpu_to_cpu_ms": 57.042675,
+    "disk_write_fsync_ms": 802.878182,
+    "disk_file_bytes": 469777710
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 1,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 1,
+    "mode": "gpu",
+    "prefix_prefill_ms": 1296.27676,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 1,
+    "mode": "disk",
+    "prefix_prefill_ms": 1295.616405,
+    "gpu_to_cpu_ms": 57.024283,
+    "disk_write_fsync_ms": 805.83872,
+    "disk_file_bytes": 469777710
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 1,
+    "mode": "cpu",
+    "prefix_prefill_ms": 1260.959466,
+    "gpu_to_cpu_ms": 56.998292,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 2,
+    "mode": "gpu",
+    "prefix_prefill_ms": 1267.053086,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 2,
+    "mode": "disk",
+    "prefix_prefill_ms": 1268.734823,
+    "gpu_to_cpu_ms": 56.95029,
+    "disk_write_fsync_ms": 833.016466,
+    "disk_file_bytes": 469777710
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 2,
+    "mode": "cpu",
+    "prefix_prefill_ms": 1257.308291,
+    "gpu_to_cpu_ms": 56.926965,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 8192,
+    "batch": 2,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 2900.613242,
+    "gpu_to_cpu_ms": 530.149283,
+    "disk_write_fsync_ms": 1545.989425,
+    "disk_file_bytes": 939539758
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 2801.607744,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 2813.209245,
+    "gpu_to_cpu_ms": 112.914933,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 1,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 1,
+    "mode": "gpu",
+    "prefix_prefill_ms": 2894.647588,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 1,
+    "mode": "disk",
+    "prefix_prefill_ms": 2889.849659,
+    "gpu_to_cpu_ms": 113.002756,
+    "disk_write_fsync_ms": 1593.020915,
+    "disk_file_bytes": 939539758
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 1,
+    "mode": "cpu",
+    "prefix_prefill_ms": 2785.641639,
+    "gpu_to_cpu_ms": 112.983448,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 2,
+    "mode": "gpu",
+    "prefix_prefill_ms": 2807.058817,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 2,
+    "mode": "cpu",
+    "prefix_prefill_ms": 2821.902973,
+    "gpu_to_cpu_ms": 112.953876,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 2,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 16384,
+    "batch": 2,
+    "mode": "disk",
+    "prefix_prefill_ms": 2890.453295,
+    "gpu_to_cpu_ms": 112.897182,
+    "disk_write_fsync_ms": 1587.431949,
+    "disk_file_bytes": 939539758
+  }
+]

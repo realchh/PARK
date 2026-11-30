@@ -88,3 +88,62 @@ may retain partial samples and metadata marked `running`; only `complete` runs a
 Open the characterization notebook to inspect results and decide how to update the
 policy model. Operation costs here include per-layer allocation/copy and, for disk,
 PyTorch serialization; they are not raw PCIe/SSD bandwidth or vLLM/LMCache load costs.
+
+## GPU→CPU demotion: allocation versus transfer
+
+[Demotion harness](benchmarks/characterize_demotion.py) measures real model KV tensors
+with inference outside timing. It uses the same pinned dependencies and defaults to
+the model commit used in `cpu-gpu-01`.
+
+Three conditions run independently:
+
+- `allocate`: allocate pinned CPU tensors matching the KV shape/dtype; no copy or page-touch pass.
+- `copy_reused`: copy into preallocated pinned buffers and synchronize CUDA. Initial
+  buffer allocation is outside copy timing and recorded in the worker metadata.
+- `allocate_copy`: allocate new pinned tensors and copy, recording allocation, copy,
+  and combined wall time separately.
+
+Preview without GPU access or model downloads, then run a small smoke test:
+
+```bash
+.venv/bin/python benchmarks/characterize_demotion.py --dry-run
+.venv/bin/python benchmarks/characterize_demotion.py --prefix-lengths 1024 --processes 1 --repeats 2 --warmup 1 --output results/demotion-smoke
+```
+
+After smoke-test metadata reports `complete`, collect the full sweep:
+
+```bash
+.venv/bin/python benchmarks/characterize_demotion.py --output results/demotion-01
+```
+
+Defaults are 4 prefix sizes × 3 conditions × 5 process replicates: **60 sequential
+fresh workers**, with model load/prefill once per worker. Each records its first
+operation, 3 warmups, and 50 steady trials. This gives 60 first observations and
+3,000 steady observations; 180 warmups remain in the raw data but are excluded from
+summaries. Jobs are shuffled reproducibly; only one GPU worker runs at a time.
+
+“First” means the first benchmark operation after model initialization/prefill;
+it is not an untouched OS or CUDA runtime. Repeated allocations may use PyTorch's
+pinned allocator pool. Fresh tensor objects do not establish fresh OS allocations.
+`copy_reused` includes the first write into its destination buffers on its first
+copy. Later copies reuse those buffers. No global cache flushes are performed.
+
+Each copy is checked bit-for-bit outside timing. A CPU reference is created only
+after the first timed demotion, so validation cannot warm that first copy. Allocations
+are checked for shape/dtype/pinned status, not uninitialized contents. Validation
+and reference construction can warm steady measurements; inspect first and steady
+phases separately. Buffer freeing is outside the timed interval in every condition.
+
+Outputs include `samples.jsonl`, `summary.csv` (separate `first` and `steady` rows),
+`per_process_summary.csv`, process order, environment, and per-worker metadata/raw
+samples. Missing metrics are blank rather than zero. Metadata includes CPU affinity,
+GPU NUMA node, exact model commit, token hash, and tensor layouts. CPU/NUMA placement
+is inherited, not changed automatically; use the same launch placement for comparisons.
+Preserve worker-level variation: five first observations per condition do not provide
+a stable cold-start p95. Only top-level metadata status `complete` denotes success.
+Partial worker data survives errors. Existing output directories are rejected.
+
+This measures the complete per-layer copy path including host dispatch and completion
+synchronization, not raw DMA bandwidth. With a pool, model demotion using `copy_reused`;
+when allocation is required, use `allocate_copy`. Do not assume their independent
+medians add exactly. SSD characterization remains a separate follow-up.

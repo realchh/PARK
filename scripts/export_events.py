@@ -62,6 +62,7 @@ def requests_and_tools(db, sessions):
         "time": r.request_at, "kind": "request", "sid": r.session_id,
         "append_tokens": growth.clip(lower=0).astype(int),
         "prefill_tokens": np.clip(prefill, 0, None).astype(int),
+        "provider_cached_tokens": r.prefix_tokens,
         "input_tokens": r.input_tokens_total, "output_tokens": r.output_tokens,
         "cache_tokens": r.cache_tokens,
         "shrinks_to": np.where(growth < 0, r.input_tokens_total, np.nan),

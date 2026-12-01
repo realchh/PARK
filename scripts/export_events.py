@@ -57,9 +57,11 @@ def requests_and_tools(db, sessions):
     r["cache_tokens"] = r.input_tokens_total + r.output_tokens
     prev = r.groupby("session_id").cache_tokens.shift(1).fillna(0)
     growth = r.cache_tokens - prev
+    prefill = np.where(growth < 0, r.input_tokens_total - r.prefix_tokens.fillna(0), r.input_tokens_total - prev)
     req = pd.DataFrame({
         "time": r.request_at, "kind": "request", "sid": r.session_id,
         "append_tokens": growth.clip(lower=0).astype(int),
+        "prefill_tokens": np.clip(prefill, 0, None).astype(int),
         "input_tokens": r.input_tokens_total, "output_tokens": r.output_tokens,
         "cache_tokens": r.cache_tokens,
         "shrinks_to": np.where(growth < 0, r.input_tokens_total, np.nan),

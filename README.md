@@ -321,3 +321,76 @@ TraceLab `prefix_tokens` but does not export it. Do not silently treat cache gro
 as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace as
 the original workload. The current playground loader needs an adapter and explicit
 workload/calibration choices before full replay.
+
+## Dataset-aware logical replay pilot
+
+[Replay script](benchmarks/replay_events.py) compares LRU, TTL tuned on training
+sessions, a PARK-inspired signal heuristic, and its no-presence-signal ablation.
+It runs with standard Python; no GPU or dataset-generation environment is required.
+Preview selection, then explicitly acknowledge the reuse assumption to run:
+
+```bash
+python3 benchmarks/replay_events.py --dry-run
+python3 benchmarks/replay_events.py --reuse-assumption size-upper-bound --output results/replay-pilot-next
+```
+
+Output directories must be new. The implementation was exercised locally in
+`results/replay-pilot-03`; the command above creates a separate reproducible run.
+Default selection retains **complete sessions** with at least two requests and all
+input/post-round cache sizes at most 16,384 tokens. It does not clip tokens, cut
+sessions mid-history, rescale contexts, or compress the shared clock. The current
+full dataset yields **150 eligible sessions, 885 requests, and 2,003 events**—only
+about 0.13% of all requests, so this is a biased bounded pilot, not a full-trace result.
+
+The adapter uses `input_tokens` and `output_tokens` separately. It assumes retained
+history is reusable only under the explicit size-based scenario. A shrink marker,
+input shorter than previous post-round cache, or chronological growth discrepancy
+invalidates all reuse for that request. Subsequent cache size is input + output.
+Output tokens affect residency, not input-prefill charging. The pilot has 41 such
+invalidated requests. Source tokens are treated as Qwen-equivalent units for this
+logical experiment; real prompt/token identity is unavailable. A future export
+containing reusable-prefix counts would permit a stronger adapter.
+
+**Reported latency is additional prefix-recovery delay, not full TTFT.** Common
+variable-input prefill and decode are omitted. A lost-prefix recomputation curve
+is approximated by measured full-recompute minus GPU-hit latency at the benchmark's
+fixed 256-token suffix. CPU/disk restore uses the measured asynchronous zero-lead
+signal-to-ready median. Costs interpolate between measured prefix sizes; below 1K
+they interpolate to an explicit zero-cost anchor, and above 16K they fail rather
+than extrapolate. Below-1K lookup counts and all calibration hashes are recorded.
+Percentiles summarize deterministic replay outputs, not hardware runtime uncertainty.
+
+The default seeded split holds out entire sessions: 45 training / 105 evaluation
+sessions (288 / 597 requests). TTL is selected from 8/16/32/64 seconds by minimizing
+training total recovery milliseconds plus `--holding-price` × GPU MiB-seconds;
+the chosen TTL is frozen for evaluation. This objective is an exposed modelling
+choice, not a dollar estimate or a latency guarantee. All evaluation policies see
+the same events and GPU/CPU/SSD budgets, starting cold. Shared close hints apply
+to every policy; `--ignore-closed` disables them for all policies. The ablation
+removes typing/away/lifecycle signals while retaining the shared close treatment.
+
+PARK uses only current/past signal state with decaying hand-set reuse probabilities.
+It prefetches on typing if expected restoration benefit exceeds an exposed holding
+penalty and transfer-overhead heuristic. It does not read `signal_truth` or future
+request times. GPU reservations and simultaneous source-tier residency are charged
+during prefetch; stale completions are cancelled. CPU/SSD overflow uses LRU spill or
+deletion. Demand requests can cancel other pending prefetches to make GPU room.
+
+This is a logical counterfactual model: request processing and output residency are
+instantaneous on the trace clock. Demotion/write costs are tallied but do not delay
+other events, and there is no link contention, compute queue, production KV-block
+allocator, or prefix sharing. Pooled pinned buffers are assumed. These limitations
+prevent interpreting its output as validated serving performance.
+
+Files include selection/split provenance (`workload.json`), normalized events, TTL
+training scores, policy summaries, per-request and per-session outcomes, and action
+logs. Summary columns include mean/p95/p99 recovery proxy, resumed-request delay,
+tier residency integrals and peaks, migration bytes, prefetch use/waste, and worst
+per-session mean regression against LRU. Missing close hints can leave LRU caches
+resident for long sparse trace intervals; inspect both residency integrals and peaks.
+
+Useful controls: `--max-sessions`, `--max-tokens`, `--gpu-mib`, `--cpu-mib`,
+`--ssd-mib`, `--ttl-grid`, `--holding-price`, `--train-fraction`, and `--seed`.
+The largest selected cache must fit the GPU budget because partial residency is
+not modelled. Threshold and exclusion counts are always recorded; exclusion reasons
+can overlap. The original dataset and the policy-playground notebook are unchanged.

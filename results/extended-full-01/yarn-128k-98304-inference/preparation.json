@@ -1,0 +1,101 @@
+[
+  {
+    "prefix_tokens": 98304,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 36123.596421,
+    "gpu_to_cpu_ms": 4089.959402,
+    "disk_write_fsync_ms": 8864.190382,
+    "disk_file_bytes": 5637160874
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 34971.194042,
+    "gpu_to_cpu_ms": 672.42975,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 37474.745048,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 1,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 1,
+    "mode": "disk",
+    "prefix_prefill_ms": 37467.232948,
+    "gpu_to_cpu_ms": 672.206484,
+    "disk_write_fsync_ms": 10321.467082,
+    "disk_file_bytes": 5637160874
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 1,
+    "mode": "cpu",
+    "prefix_prefill_ms": 34938.521312,
+    "gpu_to_cpu_ms": 672.113617,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 1,
+    "mode": "gpu",
+    "prefix_prefill_ms": 35844.287394,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 2,
+    "mode": "cpu",
+    "prefix_prefill_ms": 37538.961177,
+    "gpu_to_cpu_ms": 672.216951,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 2,
+    "mode": "disk",
+    "prefix_prefill_ms": 36407.975575,
+    "gpu_to_cpu_ms": 672.070747,
+    "disk_write_fsync_ms": 9702.31007,
+    "disk_file_bytes": 5637160874
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 2,
+    "mode": "gpu",
+    "prefix_prefill_ms": 34953.784471,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 98304,
+    "batch": 2,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  }
+]

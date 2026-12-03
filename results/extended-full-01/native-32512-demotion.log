@@ -1,0 +1,136 @@
+Worker 1/15: prefix=32512, copy_reused, replicate=3
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.83it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.86it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.97it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.41it/s]
+Worker 2/15: prefix=32512, allocate_copy, replicate=3
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.83it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.85it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.99it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.88it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.43it/s]
+Worker 3/15: prefix=32512, copy_reused, replicate=2
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.86it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.90it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.03it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.92it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.47it/s]
+Worker 4/15: prefix=32512, copy_reused, replicate=1
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.84it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.87it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.98it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.85it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.42it/s]
+Worker 5/15: prefix=32512, allocate_copy, replicate=4
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.80it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.84it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.98it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.41it/s]
+Worker 6/15: prefix=32512, allocate_copy, replicate=2
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.76it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.82it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.96it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.83it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.38it/s]
+Worker 7/15: prefix=32512, copy_reused, replicate=0
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.87it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.87it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.99it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.43it/s]
+Worker 8/15: prefix=32512, allocate, replicate=2
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.74it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.80it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.93it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.79it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.34it/s]
+Worker 9/15: prefix=32512, copy_reused, replicate=4
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.58it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.60it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.81it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.66it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.19it/s]
+Worker 10/15: prefix=32512, allocate, replicate=3
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.85it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.91it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.02it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.91it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.46it/s]
+Worker 11/15: prefix=32512, allocate, replicate=4
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.76it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.83it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.96it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.83it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.38it/s]
+Worker 12/15: prefix=32512, allocate_copy, replicate=1
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.84it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.87it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.00it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.88it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.43it/s]
+Worker 13/15: prefix=32512, allocate, replicate=0
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.76it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.79it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.72it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.30it/s]
+Worker 14/15: prefix=32512, allocate, replicate=1
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.85it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.88it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.99it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.87it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.43it/s]
+Worker 15/15: prefix=32512, allocate_copy, replicate=0
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.55it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.60it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.82it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.65it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.19it/s]
+Completed: results/extended-full-01/native-32512-demotion/summary.csv

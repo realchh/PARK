@@ -247,6 +247,14 @@ prefetch are being retried in persistent tmux session `park-smoke-retry`.
 Use `--status` for the current outcome; passing CPU regression tests is not a
 completed GPU calibration. Partial outputs/logs remain in the archived attempt.
 
+The near-128K retry subsequently passed. Final `extended-smoke-01` status is
+`complete_with_skips`, with no active driver: all 24 measured inference samples
+validated with zero token mismatches, all 54 measured prefetch samples validated
+with zero late arrivals, all 36 demotion rows (including warmups) validated, and
+all 80 synthetic-transfer rows (including first/warmup observations) validated.
+The only skip is the 1M-token synthetic cache requiring 56 GiB of GPU storage.
+Repeated characterization can now proceed using a new full-run output directory.
+
 ### Monitoring, resuming, and repeated collection
 
 The initial extended launch was interrupted during the 96K inference job. All

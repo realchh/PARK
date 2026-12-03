@@ -1,0 +1,12 @@
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:02,  1.44it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.62it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.80it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.61it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.15it/s]
+prefix=98304 batch=0 mode=disk: 2 samples
+prefix=98304 batch=0 mode=cpu: 2 samples
+prefix=98304 batch=0 mode=recompute: 2 samples
+prefix=98304 batch=0 mode=gpu: 2 samples

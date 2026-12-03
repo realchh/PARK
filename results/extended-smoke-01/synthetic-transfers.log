@@ -1,0 +1,21 @@
+prefix=32768 operation=allocate_copy: valid
+prefix=32768 operation=d2h: valid
+prefix=32768 operation=h2d: valid
+prefix=32768 operation=disk: valid
+prefix=65536 operation=allocate_copy: valid
+prefix=65536 operation=d2h: valid
+prefix=65536 operation=h2d: valid
+prefix=65536 operation=disk: valid
+prefix=131072 operation=allocate_copy: valid
+prefix=131072 operation=d2h: valid
+prefix=131072 operation=h2d: valid
+prefix=131072 operation=disk: valid
+prefix=262144 operation=allocate_copy: valid
+prefix=262144 operation=d2h: valid
+prefix=262144 operation=h2d: valid
+prefix=262144 operation=disk: valid
+prefix=524288 operation=allocate_copy: valid
+prefix=524288 operation=d2h: valid
+prefix=524288 operation=h2d: valid
+prefix=524288 operation=disk: valid
+prefix=1048576: skipped (GPU free memory below one KV buffer plus 3 GiB reserve)

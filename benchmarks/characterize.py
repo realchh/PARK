@@ -28,6 +28,8 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--model', default='Qwen/Qwen2.5-Coder-7B')
     p.add_argument('--revision', default='main', help='Use an immutable model commit for published runs.')
+    p.add_argument('--context', choices=['native', 'yarn-128k'], default='native',
+                   help='Separate calibration series: native config or Qwen factor-4 YaRN up to 131072 total tokens.')
     p.add_argument('--gpu', default='auto', help='NVIDIA GPU UUID, or auto (exactly one RTX A6000).')
     p.add_argument('--prefix-lengths', type=int, nargs='+', default=[1024, 4096, 8192, 16384])
     p.add_argument('--suffix-length', type=int, default=256)
@@ -85,10 +87,31 @@ def package_versions():
 
 def matrix(a):
     return {'model': a.model, 'revision': a.revision, 'gpu': a.gpu,
+            'context': a.context,
             'prefix_lengths': a.prefix_lengths, 'suffix_length': a.suffix_length,
             'modes': a.modes, 'batches': a.batches, 'repeats': a.repeats,
             'measured_requests': len(a.prefix_lengths) * len(a.modes) * a.batches * a.repeats,
             'backend': 'transformers-controlled-kv', 'disk_cache': a.disk_cache}
+
+
+def configure_context(config, context):
+    """Apply only the documented Qwen2.5-Coder-7B YaRN recipe, before model load."""
+    if context == 'native':
+        return config
+    if (config.model_type != 'qwen2' or config.max_position_embeddings != 32768
+            or config.rope_scaling is not None
+            or getattr(config, 'use_sliding_window', False)
+            or (config.hidden_size, config.num_hidden_layers, config.num_key_value_heads,
+                config.num_attention_heads) != (3584, 28, 4, 28)):
+        raise ValueError('yarn-128k requires the unscaled Qwen2.5-Coder-7B configuration.')
+    config.rope_scaling = {'rope_type': 'yarn', 'factor': 4.0,
+                           'original_max_position_embeddings': 32768}
+    config.max_position_embeddings = 131072
+    # Transformers 4.51.3 consults the numeric field even when window attention
+    # is disabled. At exactly 131072 total tokens it otherwise creates a 32 GiB
+    # dense FP16 mask. Full attention should use SDPA's causal fast path.
+    config.sliding_window = None
+    return config
 
 
 def quantile(values, q):
@@ -153,6 +176,7 @@ def run(a):
     dtype = getattr(torch, a.dtype)
     load = dict(revision=a.revision, local_files_only=a.local_files_only, trust_remote_code=False)
     config = AutoConfig.from_pretrained(a.model, **load)
+    configure_context(config, a.context)
     if config.model_type != 'qwen2':
         raise RuntimeError('Only Qwen2-family full-attention models are supported by this harness.')
     if getattr(config, 'use_sliding_window', False):
@@ -161,7 +185,7 @@ def run(a):
         raise RuntimeError('Requested prefix + suffix exceeds model context length.')
     tokenizer = AutoTokenizer.from_pretrained(a.model, **load)
     model = AutoModelForCausalLM.from_pretrained(
-        a.model, torch_dtype=dtype, attn_implementation='sdpa', **load).to('cuda:0').eval()
+        a.model, config=config, torch_dtype=dtype, attn_implementation='sdpa', **load).to('cuda:0').eval()
     a.output.mkdir(parents=True)
     metadata = {'started_utc': datetime.now(timezone.utc).isoformat(),
                 'arguments': {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()},
@@ -341,9 +365,17 @@ def main(argv=None):
             report['gpu_error'] = str(exc)
         print(json.dumps(report, indent=2))
         return 1 if 'gpu_error' in report or any(v is None for v in report['packages'].values()) else 0
+    output_existed = a.output.exists()
     try:
         return run(a)
-    except (RuntimeError, OSError, ImportError, subprocess.CalledProcessError) as exc:
+    except (RuntimeError, ValueError, OSError, ImportError, subprocess.CalledProcessError) as exc:
+        path = a.output / 'metadata.json'
+        if not output_existed and path.exists():
+            metadata = json.loads(path.read_text())
+            if metadata.get('status') == 'running':
+                metadata.update(status='failed', error=str(exc),
+                                finished_utc=datetime.now(timezone.utc).isoformat())
+                path.write_text(json.dumps(metadata, indent=2))
         print(f'Benchmark stopped: {exc}', file=sys.stderr)
         return 1
 

@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 
-from characterize import choose_gpu, inventory, package_versions, quantile, read_bytes
+from characterize import choose_gpu, configure_context, inventory, package_versions, quantile, read_bytes
 from characterize_demotion import MODEL_COMMIT, save_csv, save_json, topology
 
 
@@ -31,12 +31,15 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--model', default='Qwen/Qwen2.5-Coder-7B')
     p.add_argument('--revision', default=MODEL_COMMIT)
+    p.add_argument('--context', choices=['native', 'yarn-128k'], default='native')
     p.add_argument('--gpu', default='auto')
     p.add_argument('--prefix-lengths', type=int, nargs='+', default=[1024, 4096, 8192, 16384])
     p.add_argument('--suffix-length', type=int, default=256)
     p.add_argument('--tiers', nargs='+', choices=['cpu', 'disk'], default=['cpu'])
     p.add_argument('--lead-multipliers', type=float, nargs='+', default=[0, .5, 1, 2])
     p.add_argument('--calibration-root', type=Path, default=Path('results'))
+    p.add_argument('--cpu-calibration', type=Path, help='Explicit characterization output for this context/size series.')
+    p.add_argument('--disk-calibration', type=Path, help='Explicit disk characterization output for this context/size series.')
     p.add_argument('--reference-stat', choices=['median', 'p95'], default='p95')
     p.add_argument('--batches', type=int, default=3)
     p.add_argument('--repeats', type=int, default=50)
@@ -70,9 +73,14 @@ def calibration(a, gpu_uuid=None):
     entries, sources = {}, {}
     for tier in a.tiers:
         directory = a.calibration_root / ('cpu-gpu-01' if tier == 'cpu' else f'disk-{a.disk_cache}-01')
+        directory = getattr(a, tier + '_calibration') or directory
         meta = json.loads((directory / 'metadata.json').read_text())
         if meta['status'] != 'complete':
             raise ValueError(f'Incomplete calibration: {directory}')
+        if meta['arguments'].get('context', 'native') != a.context:
+            raise ValueError(f'Calibration context mismatch: {directory}')
+        if tier == 'disk' and meta['arguments']['disk_cache'] != a.disk_cache:
+            raise ValueError(f'Calibration disk-cache policy mismatch: {directory}')
         for field in ['model', 'dtype', 'suffix_length']:
             if meta['arguments'][field] != getattr(a, field):
                 raise ValueError(f'Calibration {field} mismatch: {directory}')
@@ -97,7 +105,7 @@ def calibration(a, gpu_uuid=None):
 
 def plan(a):
     values, sources = calibration(a)
-    return {'model': a.model, 'revision': a.revision, 'calibration': sources,
+    return {'model': a.model, 'revision': a.revision, 'context': a.context, 'calibration': sources,
             'lead_times_ms': [{'tier': tier, 'prefix_tokens': length,
                                'reference_restore_ms': values[tier, length],
                                'leads_ms': [factor * values[tier, length] for factor in a.lead_multipliers]}
@@ -149,13 +157,14 @@ def run(a):
     torch.backends.cudnn.benchmark = False
     load = dict(revision=a.revision, local_files_only=a.local_files_only, trust_remote_code=False)
     cfg = AutoConfig.from_pretrained(a.model, **load)
+    configure_context(cfg, a.context)
     if cfg.model_type != 'qwen2' or getattr(cfg, 'use_sliding_window', False):
         raise RuntimeError('Only full-attention Qwen2 models supported.')
     if max(a.prefix_lengths) + a.suffix_length > cfg.max_position_embeddings:
         raise RuntimeError('Requested prompt exceeds model context.')
     tokenizer = AutoTokenizer.from_pretrained(a.model, **load)
     model = AutoModelForCausalLM.from_pretrained(
-        a.model, torch_dtype=getattr(torch, a.dtype), attn_implementation='sdpa', **load).to('cuda:0').eval()
+        a.model, config=cfg, torch_dtype=getattr(torch, a.dtype), attn_implementation='sdpa', **load).to('cuda:0').eval()
     a.output.mkdir(parents=True)
     metadata = {'status': 'running', 'started_utc': datetime.now(timezone.utc).isoformat(),
                 'arguments': {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()},

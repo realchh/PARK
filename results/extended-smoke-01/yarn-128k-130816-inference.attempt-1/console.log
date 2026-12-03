@@ -1,0 +1,9 @@
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.79it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.89it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.00it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.89it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.44it/s]
+Benchmark stopped: CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 47.40 GiB of which 31.87 GiB is free. Including non-PyTorch memory, this process has 15.53 GiB memory in use. Of the allocated memory 15.10 GiB is allocated by PyTorch, and 129.36 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)

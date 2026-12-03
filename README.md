@@ -89,6 +89,215 @@ Open the characterization notebook to inspect results and decide how to update t
 policy model. Operation costs here include per-layer allocation/copy and, for disk,
 PyTorch serialization; they are not raw PCIe/SSD bandwidth or vLLM/LMCache load costs.
 
+## Extending calibration beyond 16K
+
+The pinned model configuration used in `cpu-gpu-01` has
+`max_position_embeddings=32768` and no RoPE scaling. With the existing 256-token
+suffix, the largest supported prefix is **32,512 tokens**, not 32,768.
+Start with 24,576 and 32,512 tokens using the existing harness; no model or
+attention configuration changes are needed. GPU memory fit and runtime remain
+to be checked on the host. Run each smoke command separately so a failure at
+the larger size preserves the smaller run:
+
+```bash
+.venv/bin/python benchmarks/characterize.py \
+  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
+  --prefix-lengths 24576 --modes recompute gpu cpu disk \
+  --batches 1 --repeats 2 --warmup 1 \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --disk-cache fadvise --output results/native-24k-smoke
+
+.venv/bin/python benchmarks/characterize.py \
+  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
+  --prefix-lengths 32512 --modes recompute gpu cpu disk \
+  --batches 1 --repeats 2 --warmup 1 \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --disk-cache fadvise --output results/native-32k-smoke
+```
+
+After both runs report `complete`, inspect logit validation, token agreement,
+peak GPU allocation, storage-read evidence, and elapsed time before collecting
+the full extension (3 batches × 50 samples per mode and size):
+
+```bash
+.venv/bin/python benchmarks/characterize.py \
+  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
+  --prefix-lengths 24576 32512 --modes recompute gpu cpu disk \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --disk-cache fadvise --output results/native-long-01
+```
+
+This does not cover the full dataset: its inferred logical prefix median is
+130,141 tokens and p95 is about 518,944. These are source-trace counts, not
+verified Qwen reusable token sequences. Do not extrapolate the latency curve or
+silently truncate histories. The native smoke runs completed on 2026-12-02:
+16/16 measured samples passed logit validation with zero token mismatches.
+Peak allocated GPU memory was 18.87 GiB at 24,576 and 20.35 GiB at 32,512.
+These two-sample runs establish feasibility; repeated calibration is still needed.
+
+Beyond 32K, separate two experiments:
+
+- **Transfer-only characterization:** shape-matched synthetic KV tensors can
+  measure allocation, GPU↔CPU transfer, and SSD I/O at larger byte sizes without
+  running attention. Label these as transfer costs; they cannot establish
+  recomputation cost, first-token latency, or output correctness.
+- **Long-context inference:** choose and pin an explicitly supported model/context
+  configuration, then check memory fit and correctness before measuring full
+  prefill and reuse. Treat that configuration as a separate calibration series.
+  Merely increasing the context-limit field does not establish valid inference.
+
+For the current FP16 KV layout, 131,072 / 524,288 / 1,048,576 tokens occupy
+7 / 28 / 56 GiB of KV alone. The last cannot fit the 48 GiB A6000; weights,
+activations, attention workspaces, and temporary cache copies require additional
+memory at every size. Longer-context support and GPU fit are separate constraints.
+After restoration costs are measured at the new supported sizes, extend the
+demotion and asynchronous-prefetch sweeps there before using them in policy replay.
+
+### Extended benchmark suite
+
+[run_extended.py](benchmarks/run_extended.py) runs inference/restoration,
+allocation/demotion, and asynchronous prefetch in separate subprocesses for each
+context and length, then runs synthetic transfers. Use a new output directory
+for every run. The default matrix includes native 24K/32K, YaRN 16K/32K anchors
+and 48K/64K/96K/near-128K prefixes. The unchanged suffix has 256 tokens, so the
+largest YaRN prefix is **130,816**, giving 131,072 total tokens.
+
+The explicit `--context yarn-128k` option in the three inference-based harnesses
+uses the same pinned weights with factor-4 YaRN and an effective 131,072-token
+limit. This follows the [Qwen model card's long-context recipe](https://huggingface.co/Qwen/Qwen2.5-Coder-7B#processing-long-texts).
+The installed Transformers 4.51.3 implementation was checked on CPU: the effective
+YaRN attention scale is `1 + 0.1 * log(4)`, with original context 32,768. Configuration
+and numeric cache/recompute agreement do not establish long-context task quality.
+Keep native and YaRN cost curves separate, even at overlapping lengths.
+
+Preview all jobs without GPU access, downloads, or output creation:
+
+```bash
+.venv/bin/python benchmarks/run_extended.py --dry-run \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --output results/extended-smoke-next
+```
+
+Run the complete smoke matrix, then repeated collection after inspecting its
+per-job validation and resource failures:
+
+```bash
+.venv/bin/python benchmarks/run_extended.py --phase smoke \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --output results/extended-smoke-next
+
+.venv/bin/python benchmarks/run_extended.py --phase full --repeats 10 \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --output results/extended-full-01
+```
+
+Full mode uses three batches for inference/prefetch, five fresh workers per
+demotion condition/size, and three warmups. Its ten-repeat default limits long
+prefill runtime; use `--repeats 50` for the original repetition count. Ten or thirty
+samples do not establish a stable tail estimate. Smoke uses one batch, one fresh
+worker per demotion condition, one warmup, and two repeats. Synthetic transfers
+use one process, so their first observations are not fresh-process cold starts.
+
+The suite writes a top-level `metadata.json` with per-job commands/status and
+one diagnostic log per job. Failed sizes remain failed; dependent prefetch is
+skipped unless its inference calibration completed. Other jobs continue.
+`complete_with_skips` indicates resource-limited transfer sizes, not full coverage.
+Long runs can take tens of minutes or longer. No simulator cost bounds are changed.
+
+Use `--sections inference`, `--sections demotion`, or `--sections transfers` to
+run subsets. For prefetch alone, pass `--sections prefetch --inference-root` pointing
+to an earlier suite's output, using the same lengths/context/storage policy.
+The prefetch harness also accepts `--cpu-calibration` and `--disk-calibration`
+directly, rejects native/YaRN mismatches, and records source hashes.
+
+[characterize_transfers.py](benchmarks/characterize_transfers.py) separately measures
+synthetic contiguous per-layer FP16 KV at 32K through 1M token-equivalent sizes.
+It records pinned allocation plus D2H, pooled D2H/H2D, write+fsync,
+read/deserialization, pageable disk-to-GPU transfer, full-pattern validation, and
+OS read-byte evidence. Pooled H2D reuses its GPU destination; inference restoration
+allocates destinations, so these costs are not interchangeable. `fadvise` remains
+advisory. Full validation and destination resetting occur outside timing and can
+warm buffers. No model weights are resident. Conservative resource checks record
+skips rather than shrinking tensors; 1M FP16 tokens require 56 GiB of KV alone.
+
+The first extended smoke collection is `results/extended-smoke-01`: YaRN prefixes
+65,536 / 98,304 / 130,816 plus the synthetic transfer sweep. Check its metadata
+for live/final status; its launch does not imply all jobs passed.
+
+On 2026-12-03, the resumed suite completed the 96K inference/demotion/prefetch
+jobs and synthetic transfers through 512K tokens (28 GiB KV). Both 64K and 96K
+inference had 8/8 numerically valid samples and zero token mismatches; each
+prefetch run had 18/18 measured samples and zero late measured arrivals. The
+1M-token synthetic buffer was skipped for insufficient VRAM as expected.
+
+The first near-128K inference attempt failed allocating a 32 GiB dense mask,
+although its prefix-only demotion run succeeded. In Transformers 4.51.3,
+`Qwen2Model._update_causal_mask` passes the numeric `sliding_window` into SDPA's
+mask-omission check even with `use_sliding_window=False`. At exactly 131,072
+total tokens, the leftover numeric value 131,072 disables the fast path and
+creates a `(131072, 131073)` FP16 causal mask (32.00024 GiB).
+
+The YaRN recipe now explicitly clears `sliding_window=None` for this full-attention
+model, preserving `use_sliding_window=False`. This is recorded in each new model
+configuration. No installed library is patched. A shape-only boundary reproduction
+and tiny-model CPU comparison verify mask omission and equivalent full/reused
+attention outputs. Earlier 64K/96K runs were below this threshold; their original
+configurations remain recorded. The failed near-128K inference and dependent
+prefetch are being retried in persistent tmux session `park-smoke-retry`.
+Use `--status` for the current outcome; passing CPU regression tests is not a
+completed GPU calibration. Partial outputs/logs remain in the archived attempt.
+
+### Monitoring, resuming, and repeated collection
+
+The initial extended launch was interrupted during the 96K inference job. All
+three 64K smoke jobs completed: 8/8 inference samples and 18/18 measured prefetch
+samples validated, with no late measured arrivals in the latter. The initial
+process is no longer running; its stale metadata was marked `interrupted` after
+checking the process list and GPU. The cause of interruption is unknown.
+
+For long runs, launch from a persistent host terminal (for example, start
+`tmux new -s park-bench`, then run the command inside it). Check live status:
+
+```bash
+.venv/bin/python benchmarks/run_extended.py --status --output results/extended-smoke-01
+```
+
+This shows the saved state, per-job progress, and whether a driver holds the
+suite lock. A saved `running` flag by itself is insufficient evidence of a live
+process. New runs save their PID and hostname. The lock check is intended for
+the same host. Legacy runs without a lock require a process/GPU check.
+
+Resume this exact smoke matrix, retaining successful jobs and archiving partial
+output/logs as `.attempt-N` before retrying:
+
+```bash
+.venv/bin/python benchmarks/run_extended.py --resume --phase smoke \
+  --contexts yarn-128k --yarn-lengths 65536 98304 130816 \
+  --transfer-lengths 32768 65536 131072 262144 524288 1048576 \
+  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
+  --local-files-only --output results/extended-smoke-01
+```
+
+Resume requires the original phase, matrix, and options; it does not combine
+smoke samples with repeated characterization. Once the smoke passes, use the
+`--phase full --repeats 10` command above in a new output directory for repeated
+collection. To resume that run later, repeat its exact command with `--resume`.
+Run one suite at a time so benchmarks do not compete for the GPU or disk.
+
+Completion means the driver has exited and top-level status is `complete`, or
+`complete_with_skips` with understood resource skips. `partial_failure`,
+`failed`, or `interrupted` require inspection. The 1M-token synthetic cache
+cannot fit this GPU and is expected to be skipped. Inspect sample validation
+and prefetch late-arrival counts before using results, even when status is
+complete. Per-job console output is retained in the suite's `.log` files.
+
+Planning estimate from the completed 64K smoke jobs (about eight minutes total):
+allow **45–75 minutes for the remaining smoke matrix**, and **6–10 hours for the
+full default eight-size/context matrix at ten repeats**. Larger prefill timings
+are not measured yet, so these are broad estimates, not completion deadlines.
+Using fifty repeats can extend the full matrix to a day or more; setup costs
+do not scale with repeat count, but measured trials dominate long-context runs.
+
 ## GPU→CPU demotion: allocation versus transfer
 
 [Demotion harness](benchmarks/characterize_demotion.py) measures real model KV tensors

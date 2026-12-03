@@ -20,7 +20,7 @@ import subprocess
 import sys
 import time
 
-from characterize import choose_gpu, inventory, package_versions, quantile
+from characterize import choose_gpu, configure_context, inventory, package_versions, quantile
 
 
 CONDITIONS = ['allocate', 'copy_reused', 'allocate_copy']
@@ -31,6 +31,7 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--model', default='Qwen/Qwen2.5-Coder-7B')
     p.add_argument('--revision', default=MODEL_COMMIT)
+    p.add_argument('--context', choices=['native', 'yarn-128k'], default='native')
     p.add_argument('--gpu', default='auto', help='auto selects exactly one RTX A6000; otherwise use GPU UUID.')
     p.add_argument('--prefix-lengths', type=int, nargs='+', default=[1024, 4096, 8192, 16384])
     p.add_argument('--conditions', nargs='+', choices=CONDITIONS, default=CONDITIONS)
@@ -59,6 +60,7 @@ def arguments(argv=None):
 def plan(a):
     workers = len(a.prefix_lengths) * len(a.conditions) * a.processes
     return {'backend': 'transformers-real-kv', 'model': a.model, 'revision': a.revision,
+            'context': a.context,
             'prefix_lengths': a.prefix_lengths, 'conditions': a.conditions,
             'fresh_processes': workers, 'first_observations': workers,
             'steady_observations': workers * a.repeats,
@@ -145,13 +147,14 @@ def worker(a):
     torch.backends.cudnn.benchmark = False
     load = dict(revision=a.revision, local_files_only=a.local_files_only, trust_remote_code=False)
     config = AutoConfig.from_pretrained(a.model, **load)
+    configure_context(config, a.context)
     if config.model_type != 'qwen2' or getattr(config, 'use_sliding_window', False):
         raise RuntimeError('Only full-attention Qwen2 models are supported.')
     if length > config.max_position_embeddings:
         raise RuntimeError('Prefix exceeds model context limit.')
     tokenizer = AutoTokenizer.from_pretrained(a.model, **load)
     model = AutoModelForCausalLM.from_pretrained(
-        a.model, torch_dtype=getattr(torch, a.dtype), attn_implementation='sdpa', **load).to('cuda:0').eval()
+        a.model, config=config, torch_dtype=getattr(torch, a.dtype), attn_implementation='sdpa', **load).to('cuda:0').eval()
     # Match the original harness's batch-0 fixture to obtain actual model KV layouts.
     fixture = '\n'.join(f'def task_{a.seed}_0_{j}(x):\n    return x + {j}\n' for j in range(256))
     base = tokenizer.encode(fixture, add_special_tokens=False)
@@ -168,6 +171,7 @@ def worker(a):
     if kv_bytes != expected or any(t.shape[-2] != length for t in tensors):
         raise RuntimeError('Actual KV size or prefix length differs from expected full-attention cache.')
     meta.update(model_commit=getattr(config, '_commit_hash', None), torch_cuda=torch.version.cuda,
+                context=a.context, model_config=config.to_dict(),
                 token_sha256=hashlib.sha256(json.dumps(ids).encode()).hexdigest(), kv_bytes=kv_bytes,
                 tensor_shapes=[list(t.shape) for t in tensors], tensor_strides=[list(t.stride()) for t in tensors],
                 buffer_layout='contiguous pinned CPU tensors; same shape/dtype as original harness',
@@ -255,7 +259,8 @@ def collect(a):
                        '--_replicate', str(replicate), '--prefix-lengths', str(length),
                        '--conditions', condition, '--processes', '1', '--repeats', str(a.repeats),
                        '--warmup', str(a.warmup), '--seed', str(a.seed), '--dtype', a.dtype,
-                       '--model', a.model, '--revision', a.revision, '--gpu', gpu['uuid'], '--output', str(case)]
+                       '--model', a.model, '--revision', a.revision, '--context', a.context,
+                       '--gpu', gpu['uuid'], '--output', str(case)]
             if a.local_files_only:
                 command.append('--local-files-only')
             print(f'Worker {index + 1}/{len(jobs)}: prefix={length}, {condition}, replicate={replicate}', flush=True)

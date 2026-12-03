@@ -306,6 +306,42 @@ are not measured yet, so these are broad estimates, not completion deadlines.
 Using fifty repeats can extend the full matrix to a day or more; setup costs
 do not scale with repeat count, but measured trials dominate long-context runs.
 
+### Repeated extended results (2026-12-03)
+
+`extended-full-01` finished in **7 h 40 min 6 s**, with status
+`complete_with_skips`. All 960 measured inference samples validated with zero
+argmax mismatches. All 2,160 measured prefetch samples were numerically valid
+and timing-usable, with zero late arrivals. All 1,680 demotion raw rows and
+280 synthetic-transfer raw rows (including first/warmup observations) validated.
+The only skip remains the 56 GiB, 1M-token synthetic cache. All 240 measured
+fadvise disk-restoration samples had OS read-byte evidence at least as large
+as their serialized cache file; this is supporting evidence, not proof of
+cold physical media or raw-device bandwidth.
+
+YaRN median synchronized first-token times (seconds, fixed 256-token suffix):
+
+| Prefix | Recompute | GPU reuse | CPU restore | fadvise disk restore |
+|---|---:|---:|---:|---:|
+| 65,536 | 19.728 | 0.362 | 0.803 | 4.997 |
+| 98,304 | 37.720 | 0.530 | 1.175 | 7.411 |
+| 130,816 | 60.591 | 0.720 | 1.558 | 9.793 |
+
+All tier/size cohorts were ready before every measured arrival at 2× calibrated
+restore p95. At near-128K, that meant median GPU-ready holding of 0.827 seconds
+for CPU prefetch and 9.234 seconds for disk prefetch. Advance warning hides
+restoration latency but consumes GPU capacity; these isolated tests do not
+establish behavior under concurrent load.
+
+The [results notebook](notebook/PARK_characterization_plan.ipynb) contains the
+full native/YaRN comparison, validation counts, interpretation, and a reproducible
+analysis cell generating [inference summaries](results/extended-full-01/inference_summary.csv),
+[prefetch summaries](results/extended-full-01/prefetch_summary.csv), and a
+[comparison figure](results/extended-full-01/characterization-summary.png).
+No replay cost inputs or coverage limits were changed by this analysis.
+Next derive separate context-specific cost inputs and rerun bounded policy and
+capacity sweeps; synthetic transfers cannot extend inference costs beyond the
+measured model context.
+
 ## GPU→CPU demotion: allocation versus transfer
 
 [Demotion harness](benchmarks/characterize_demotion.py) measures real model KV tensors

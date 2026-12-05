@@ -1,649 +1,251 @@
 # PARK
 
-Presence-Aware Retention and Prefetching of KV Cache for Coding Agents.
+**Presence-Aware Retention and Prefetching of KV Cache for Coding Agents.**
 
-- [Policy playground](notebook/PARK_cost_policy_playground.ipynb): synthetic trace replay.
-- [Characterization plan and results notebook](notebook/PARK_characterization_plan.ipynb):
-  benchmark protocol, commands, limitations, and analysis.
-- [Reproducible characterization harness](benchmarks/characterize.py): actual Qwen2-family
-  prefix reuse, recomputation, pinned-CPU restoration, and optional disk restoration.
+PARK investigates whether user activity and agent lifecycle signals can improve
+KV-cache placement across GPU, host DRAM, and SSD. The policy estimates when a
+conversation is likely to resume, weighs recovery cost against memory occupancy,
+and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
-## Characterization quick start
+## Current status
 
-The first stage uses **PyTorch/Transformers with explicit KV tensors**, not vLLM.
-It measures isolated, synchronized in-process first-token latency; HTTP, scheduling,
-batching, prefix sharing, and production cache blocks are outside its scope. Validate
-these results in vLLM before claiming serving performance. No simulated fallback is used.
+Last reviewed: **2026-12-05**.
 
-Inspect the selected GPU without loading a model:
+| Workstream | State | Evidence / next gap |
+|---|---|---|
+| Hardware characterization | Complete for the recorded setup | Actual GPU inference, restoration, demotion, and asynchronous-prefetch measurements |
+| Long-context extension | Complete through 130,816 prefix tokens | Separate native and factor-4 YaRN configurations; 256-token suffix |
+| Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
+| Dataset integration | Original export merged and audited | Updated token-accounting fields reported by Aima are not in the local CSV/ZIP yet |
+| Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
+| Shared policy controller and vLLM integration | Planned | No trace-to-vLLM workload driver, signal-ingestion service, or PARK engine adapter implemented yet |
 
-```bash
-python3 benchmarks/characterize.py --check-env
-python3 benchmarks/characterize.py --dry-run
-```
+**What the results establish:** measured cache-operation costs and successful
+cache/recompute consistency checks on the characterized system. The existing
+policy results are simulations. End-to-end serving gains under concurrent load
+have not yet been demonstrated.
 
-Auto-selection requires exactly one `NVIDIA RTX A6000`. Otherwise pass its UUID using
-`--gpu GPU-...`. An existing conflicting `CUDA_VISIBLE_DEVICES` is rejected to preserve
-scheduler allocations. PCI enumeration does not prove the driver exposes the GPU.
+## Start here
 
-On Debian/Ubuntu with Python 3.12, install virtual-environment support first if
-`python3 -m venv` reports that `ensurepip` is unavailable:
+| Resource | Purpose |
+|---|---|
+| [Characterization notebook](notebook/PARK_characterization_plan.ipynb) | Protocols, experiment history, measured results, limitations, and reproducible analysis |
+| [Cost and policy playground](notebook/PARK_cost_policy_playground.ipynb) | Cost model, synthetic workload, signal ablation, and memory-pressure experiments; example costs are illustrative |
+| [Dataset walkthrough](notebooks/view_dataset.ipynb) | Aima's pause/signal pipeline and a session example |
+| [Raw-data walkthrough](notebooks/view_raw_data.ipynb) | TraceLab tables and source fields |
+| [Benchmark and dataset guide](docs/benchmarking.md) | Detailed setup, individual harness commands, generation pipeline, monitoring, and resume instructions |
+| [Extended comparison figure](results/extended-full-01/characterization-summary.png) | Presentation-ready plot of measured first-token times |
 
-```bash
-sudo apt-get update && sudo apt-get install python3.12-venv
-```
+## Completed characterization
 
-This system-package installation requires administrator privileges. If you do not
-have sudo access, ask the host administrator to install `python3.12-venv`.
+Recorded setup: **NVIDIA RTX A6000**, `Qwen/Qwen2.5-Coder-7B`, FP16,
+PyTorch 2.6.0, Transformers 4.51.3, SDPA. The pinned model revision is
+`0396a76181e127dfc13e5c5ec48a8cee09938b02`. GPU UUID, environment, effective model
+configuration, and experiment settings are stored with each run.
 
-Create a dedicated environment and install a driver-compatible CUDA PyTorch build.
-For a driver supporting CUDA 12.4, this is one installation option (otherwise select
-the appropriate wheel using [PyTorch's version instructions](https://pytorch.org/get-started/previous-versions/#v260)):
+The harness uses explicit KV tensors in Transformers. It measures synchronized
+in-process latency and includes allocation/copy/serialization costs where
+applicable. Results are specific to this implementation and must be remeasured
+for a serving engine's block layout and transfer path.
 
-```bash
-python3 -m venv .venv && \
-.venv/bin/python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 && \
-.venv/bin/python -m pip install -r benchmarks/requirements.txt && \
-.venv/bin/python benchmarks/characterize.py --check-env
-```
+The repeated extension, [extended-full-01](results/extended-full-01), completed
+in **7 h 40 min 6 s**, with status `complete_with_skips`:
 
-The commands stop on failure and explicitly use the environment's interpreter;
-activation is optional. After installing the missing venv package, rerun this
-block even if an earlier failed attempt left a partial `.venv` directory. A missing
-`activate` script followed by `No module named pip` means environment creation
-failed; it does not mean the GPU is unavailable. `No module named torch` is expected
-until dependency installation succeeds. Do not run the benchmark until setup passes.
+- **960/960 measured inference samples** validated, with zero token mismatches.
+- **2,160/2,160 measured prefetch samples** validated, with zero late arrivals.
+- **1,680/1,680 demotion raw rows** and **280/280 synthetic-transfer raw rows**
+  validated, including first/warmup observations.
+- The only skip was the **1M-token synthetic cache requiring 56 GiB of VRAM**.
 
-Smoke test, then the initial full CPU/GPU run:
+YaRN median first-token times, seconds, with a fixed 256-token suffix:
 
-```bash
-.venv/bin/python benchmarks/characterize.py --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --output results/smoke
-# Run separately after the smoke test succeeds:
-.venv/bin/python benchmarks/characterize.py --output results/cpu-gpu-01
-```
-
-The default model is `Qwen/Qwen2.5-Coder-7B` in FP16. The first run downloads it unless
-`--local-files-only` is set. Use `--revision <model-commit>` to pin model weights;
-the resolved model commit and installed package versions are saved with every run.
-Only Qwen2 full-attention models are supported by the pinned cache API.
-
-Optional disk run (replace the example mount with an actual local SSD path):
-
-```bash
-.venv/bin/python benchmarks/characterize.py --modes recompute gpu cpu disk --disk-dir /mnt/local-ssd/park --disk-cache fadvise --output results/disk-01
-```
-
-`fadvise` requests eviction of this run's own cache file; it does not guarantee cold
-physical SSD reads. Buffered runs are explicitly filesystem-cache-inclusive.
-The script records `/proc/self/io` read-byte deltas as supporting evidence. It never
-flushes the machine's page cache. Confirm filesystem/device mapping with `findmnt -T`
-on the chosen path. Only uniquely named temporary files are removed on exit.
-
-Each run writes metadata, the installed environment, incremental raw JSONL samples,
-preparation/offload timings, and summary JSON/CSV. Existing output directories are
-rejected. Logit validation failures return a nonzero exit code and are excluded from
-latency summaries; token agreement is reported separately. A failed/interrupted run
-may retain partial samples and metadata marked `running`; only `complete` runs are final.
-
-Open the characterization notebook to inspect results and decide how to update the
-policy model. Operation costs here include per-layer allocation/copy and, for disk,
-PyTorch serialization; they are not raw PCIe/SSD bandwidth or vLLM/LMCache load costs.
-
-## Extending calibration beyond 16K
-
-The pinned model configuration used in `cpu-gpu-01` has
-`max_position_embeddings=32768` and no RoPE scaling. With the existing 256-token
-suffix, the largest supported prefix is **32,512 tokens**, not 32,768.
-Start with 24,576 and 32,512 tokens using the existing harness; no model or
-attention configuration changes are needed. GPU memory fit and runtime remain
-to be checked on the host. Run each smoke command separately so a failure at
-the larger size preserves the smaller run:
-
-```bash
-.venv/bin/python benchmarks/characterize.py \
-  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
-  --prefix-lengths 24576 --modes recompute gpu cpu disk \
-  --batches 1 --repeats 2 --warmup 1 \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --disk-cache fadvise --output results/native-24k-smoke
-
-.venv/bin/python benchmarks/characterize.py \
-  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
-  --prefix-lengths 32512 --modes recompute gpu cpu disk \
-  --batches 1 --repeats 2 --warmup 1 \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --disk-cache fadvise --output results/native-32k-smoke
-```
-
-After both runs report `complete`, inspect logit validation, token agreement,
-peak GPU allocation, storage-read evidence, and elapsed time before collecting
-the full extension (3 batches × 50 samples per mode and size):
-
-```bash
-.venv/bin/python benchmarks/characterize.py \
-  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 \
-  --prefix-lengths 24576 32512 --modes recompute gpu cpu disk \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --disk-cache fadvise --output results/native-long-01
-```
-
-This does not cover the full dataset: its inferred logical prefix median is
-130,141 tokens and p95 is about 518,944. These are source-trace counts, not
-verified Qwen reusable token sequences. Do not extrapolate the latency curve or
-silently truncate histories. The native smoke runs completed on 2026-12-02:
-16/16 measured samples passed logit validation with zero token mismatches.
-Peak allocated GPU memory was 18.87 GiB at 24,576 and 20.35 GiB at 32,512.
-These two-sample runs establish feasibility; repeated calibration is still needed.
-
-Beyond 32K, separate two experiments:
-
-- **Transfer-only characterization:** shape-matched synthetic KV tensors can
-  measure allocation, GPU↔CPU transfer, and SSD I/O at larger byte sizes without
-  running attention. Label these as transfer costs; they cannot establish
-  recomputation cost, first-token latency, or output correctness.
-- **Long-context inference:** choose and pin an explicitly supported model/context
-  configuration, then check memory fit and correctness before measuring full
-  prefill and reuse. Treat that configuration as a separate calibration series.
-  Merely increasing the context-limit field does not establish valid inference.
-
-For the current FP16 KV layout, 131,072 / 524,288 / 1,048,576 tokens occupy
-7 / 28 / 56 GiB of KV alone. The last cannot fit the 48 GiB A6000; weights,
-activations, attention workspaces, and temporary cache copies require additional
-memory at every size. Longer-context support and GPU fit are separate constraints.
-After restoration costs are measured at the new supported sizes, extend the
-demotion and asynchronous-prefetch sweeps there before using them in policy replay.
-
-### Extended benchmark suite
-
-[run_extended.py](benchmarks/run_extended.py) runs inference/restoration,
-allocation/demotion, and asynchronous prefetch in separate subprocesses for each
-context and length, then runs synthetic transfers. Use a new output directory
-for every run. The default matrix includes native 24K/32K, YaRN 16K/32K anchors
-and 48K/64K/96K/near-128K prefixes. The unchanged suffix has 256 tokens, so the
-largest YaRN prefix is **130,816**, giving 131,072 total tokens.
-
-The explicit `--context yarn-128k` option in the three inference-based harnesses
-uses the same pinned weights with factor-4 YaRN and an effective 131,072-token
-limit. This follows the [Qwen model card's long-context recipe](https://huggingface.co/Qwen/Qwen2.5-Coder-7B#processing-long-texts).
-The installed Transformers 4.51.3 implementation was checked on CPU: the effective
-YaRN attention scale is `1 + 0.1 * log(4)`, with original context 32,768. Configuration
-and numeric cache/recompute agreement do not establish long-context task quality.
-Keep native and YaRN cost curves separate, even at overlapping lengths.
-
-Preview all jobs without GPU access, downloads, or output creation:
-
-```bash
-.venv/bin/python benchmarks/run_extended.py --dry-run \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --output results/extended-smoke-next
-```
-
-Run the complete smoke matrix, then repeated collection after inspecting its
-per-job validation and resource failures:
-
-```bash
-.venv/bin/python benchmarks/run_extended.py --phase smoke \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --output results/extended-smoke-next
-
-.venv/bin/python benchmarks/run_extended.py --phase full --repeats 10 \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --output results/extended-full-01
-```
-
-Full mode uses three batches for inference/prefetch, five fresh workers per
-demotion condition/size, and three warmups. Its ten-repeat default limits long
-prefill runtime; use `--repeats 50` for the original repetition count. Ten or thirty
-samples do not establish a stable tail estimate. Smoke uses one batch, one fresh
-worker per demotion condition, one warmup, and two repeats. Synthetic transfers
-use one process, so their first observations are not fresh-process cold starts.
-
-The suite writes a top-level `metadata.json` with per-job commands/status and
-one diagnostic log per job. Failed sizes remain failed; dependent prefetch is
-skipped unless its inference calibration completed. Other jobs continue.
-`complete_with_skips` indicates resource-limited transfer sizes, not full coverage.
-Long runs can take tens of minutes or longer. No simulator cost bounds are changed.
-
-Use `--sections inference`, `--sections demotion`, or `--sections transfers` to
-run subsets. For prefetch alone, pass `--sections prefetch --inference-root` pointing
-to an earlier suite's output, using the same lengths/context/storage policy.
-The prefetch harness also accepts `--cpu-calibration` and `--disk-calibration`
-directly, rejects native/YaRN mismatches, and records source hashes.
-
-[characterize_transfers.py](benchmarks/characterize_transfers.py) separately measures
-synthetic contiguous per-layer FP16 KV at 32K through 1M token-equivalent sizes.
-It records pinned allocation plus D2H, pooled D2H/H2D, write+fsync,
-read/deserialization, pageable disk-to-GPU transfer, full-pattern validation, and
-OS read-byte evidence. Pooled H2D reuses its GPU destination; inference restoration
-allocates destinations, so these costs are not interchangeable. `fadvise` remains
-advisory. Full validation and destination resetting occur outside timing and can
-warm buffers. No model weights are resident. Conservative resource checks record
-skips rather than shrinking tensors; 1M FP16 tokens require 56 GiB of KV alone.
-
-The first extended smoke collection is `results/extended-smoke-01`: YaRN prefixes
-65,536 / 98,304 / 130,816 plus the synthetic transfer sweep. Check its metadata
-for live/final status; its launch does not imply all jobs passed.
-
-On 2026-12-03, the resumed suite completed the 96K inference/demotion/prefetch
-jobs and synthetic transfers through 512K tokens (28 GiB KV). Both 64K and 96K
-inference had 8/8 numerically valid samples and zero token mismatches; each
-prefetch run had 18/18 measured samples and zero late measured arrivals. The
-1M-token synthetic buffer was skipped for insufficient VRAM as expected.
-
-The first near-128K inference attempt failed allocating a 32 GiB dense mask,
-although its prefix-only demotion run succeeded. In Transformers 4.51.3,
-`Qwen2Model._update_causal_mask` passes the numeric `sliding_window` into SDPA's
-mask-omission check even with `use_sliding_window=False`. At exactly 131,072
-total tokens, the leftover numeric value 131,072 disables the fast path and
-creates a `(131072, 131073)` FP16 causal mask (32.00024 GiB).
-
-The YaRN recipe now explicitly clears `sliding_window=None` for this full-attention
-model, preserving `use_sliding_window=False`. This is recorded in each new model
-configuration. No installed library is patched. A shape-only boundary reproduction
-and tiny-model CPU comparison verify mask omission and equivalent full/reused
-attention outputs. Earlier 64K/96K runs were below this threshold; their original
-configurations remain recorded. The failed near-128K inference and dependent
-prefetch are being retried in persistent tmux session `park-smoke-retry`.
-Use `--status` for the current outcome; passing CPU regression tests is not a
-completed GPU calibration. Partial outputs/logs remain in the archived attempt.
-
-The near-128K retry subsequently passed. Final `extended-smoke-01` status is
-`complete_with_skips`, with no active driver: all 24 measured inference samples
-validated with zero token mismatches, all 54 measured prefetch samples validated
-with zero late arrivals, all 36 demotion rows (including warmups) validated, and
-all 80 synthetic-transfer rows (including first/warmup observations) validated.
-The only skip is the 1M-token synthetic cache requiring 56 GiB of GPU storage.
-Repeated characterization can now proceed using a new full-run output directory.
-
-### Monitoring, resuming, and repeated collection
-
-The initial extended launch was interrupted during the 96K inference job. All
-three 64K smoke jobs completed: 8/8 inference samples and 18/18 measured prefetch
-samples validated, with no late measured arrivals in the latter. The initial
-process is no longer running; its stale metadata was marked `interrupted` after
-checking the process list and GPU. The cause of interruption is unknown.
-
-For long runs, launch from a persistent host terminal (for example, start
-`tmux new -s park-bench`, then run the command inside it). Check live status:
-
-```bash
-.venv/bin/python benchmarks/run_extended.py --status --output results/extended-smoke-01
-```
-
-This shows the saved state, per-job progress, and whether a driver holds the
-suite lock. A saved `running` flag by itself is insufficient evidence of a live
-process. New runs save their PID and hostname. The lock check is intended for
-the same host. Legacy runs without a lock require a process/GPU check.
-
-Resume this exact smoke matrix, retaining successful jobs and archiving partial
-output/logs as `.attempt-N` before retrying:
-
-```bash
-.venv/bin/python benchmarks/run_extended.py --resume --phase smoke \
-  --contexts yarn-128k --yarn-lengths 65536 98304 130816 \
-  --transfer-lengths 32768 65536 131072 262144 524288 1048576 \
-  --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache \
-  --local-files-only --output results/extended-smoke-01
-```
-
-Resume requires the original phase, matrix, and options; it does not combine
-smoke samples with repeated characterization. Once the smoke passes, use the
-`--phase full --repeats 10` command above in a new output directory for repeated
-collection. To resume that run later, repeat its exact command with `--resume`.
-Run one suite at a time so benchmarks do not compete for the GPU or disk.
-
-Completion means the driver has exited and top-level status is `complete`, or
-`complete_with_skips` with understood resource skips. `partial_failure`,
-`failed`, or `interrupted` require inspection. The 1M-token synthetic cache
-cannot fit this GPU and is expected to be skipped. Inspect sample validation
-and prefetch late-arrival counts before using results, even when status is
-complete. Per-job console output is retained in the suite's `.log` files.
-
-Planning estimate from the completed 64K smoke jobs (about eight minutes total):
-allow **45–75 minutes for the remaining smoke matrix**, and **6–10 hours for the
-full default eight-size/context matrix at ten repeats**. Larger prefill timings
-are not measured yet, so these are broad estimates, not completion deadlines.
-Using fifty repeats can extend the full matrix to a day or more; setup costs
-do not scale with repeat count, but measured trials dominate long-context runs.
-
-### Repeated extended results (2026-12-03)
-
-`extended-full-01` finished in **7 h 40 min 6 s**, with status
-`complete_with_skips`. All 960 measured inference samples validated with zero
-argmax mismatches. All 2,160 measured prefetch samples were numerically valid
-and timing-usable, with zero late arrivals. All 1,680 demotion raw rows and
-280 synthetic-transfer raw rows (including first/warmup observations) validated.
-The only skip remains the 56 GiB, 1M-token synthetic cache. All 240 measured
-fadvise disk-restoration samples had OS read-byte evidence at least as large
-as their serialized cache file; this is supporting evidence, not proof of
-cold physical media or raw-device bandwidth.
-
-YaRN median synchronized first-token times (seconds, fixed 256-token suffix):
-
-| Prefix | Recompute | GPU reuse | CPU restore | fadvise disk restore |
+| Prefix tokens | Recompute | GPU reuse | CPU restoration | SSD restoration (`fadvise`) |
 |---|---:|---:|---:|---:|
 | 65,536 | 19.728 | 0.362 | 0.803 | 4.997 |
 | 98,304 | 37.720 | 0.530 | 1.175 | 7.411 |
 | 130,816 | 60.591 | 0.720 | 1.558 | 9.793 |
 
-All tier/size cohorts were ready before every measured arrival at 2× calibrated
-restore p95. At near-128K, that meant median GPU-ready holding of 0.827 seconds
-for CPU prefetch and 9.234 seconds for disk prefetch. Advance warning hides
-restoration latency but consumes GPU capacity; these isolated tests do not
-establish behavior under concurrent load.
+See the [inference summary](results/extended-full-01/inference_summary.csv),
+[prefetch summary](results/extended-full-01/prefetch_summary.csv), and
+[figure](results/extended-full-01/characterization-summary.png) for the complete
+native/YaRN comparison. The notebook's analysis cell regenerates these summaries.
 
-The [results notebook](notebook/PARK_characterization_plan.ipynb) contains the
-full native/YaRN comparison, validation counts, interpretation, and a reproducible
-analysis cell generating [inference summaries](results/extended-full-01/inference_summary.csv),
-[prefetch summaries](results/extended-full-01/prefetch_summary.csv), and a
-[comparison figure](results/extended-full-01/characterization-summary.png).
-No replay cost inputs or coverage limits were changed by this analysis.
-Next derive separate context-specific cost inputs and rerun bounded policy and
-capacity sweeps; synthetic transfers cannot extend inference costs beyond the
-measured model context.
+### Interpreting prefetch
 
-## GPU→CPU demotion: allocation versus transfer
+First-token latency starts at **request arrival**. If prefetch finishes earlier,
+restoration time is hidden before that boundary; it is not eliminated.
 
-[Demotion harness](benchmarks/characterize_demotion.py) measures real model KV tensors
-with inference outside timing. It uses the same pinned dependencies and defaults to
-the model commit used in `cpu-gpu-01`.
+Near 128K, asynchronous CPU and disk restoration took roughly **0.93 s** and
+**9.11 s**. With 2× calibrated restore-p95 warning, both yielded about **0.67 s**
+request latency, but they received different warning windows: approximately
+**1.76 s** for CPU and **18.35 s** for disk. Median ready-cache GPU holding was
+**0.827 s** and **9.234 s**, respectively.
 
-Three conditions run independently:
+These experiments characterize readiness versus warning time and occupancy.
+A same-absolute-warning comparison and dataset-driven signal replay remain useful
+next evaluations. Identical prefetched request latency does not imply identical
+CPU/SSD transfer speed, and isolated readiness does not establish behavior under load.
 
-- `allocate`: allocate pinned CPU tensors matching the KV shape/dtype; no copy or page-touch pass.
-- `copy_reused`: copy into preallocated pinned buffers and synchronize CUDA. Initial
-  buffer allocation is outside copy timing and recorded in the worker metadata.
-- `allocate_copy`: allocate new pinned tensors and copy, recording allocation, copy,
-  and combined wall time separately.
+### Calibration boundaries
 
-Preview without GPU access or model downloads, then run a small smoke test:
+- Native configuration: measured prefixes through **32,512** tokens.
+- Factor-4 YaRN: measured prefixes through **130,816**, giving 131,072 total input
+  tokens with the suffix. Its full-attention configuration clears an unused
+  `sliding_window` value to avoid a dense-mask allocation in Transformers 4.51.3.
+- Synthetic transfer points through 512K cover byte movement, not inference or
+  recomputation at those lengths.
+- Keep native and YaRN cost curves separate. Numeric cache consistency does not
+  establish long-context task quality.
+- Thirty measured samples per inference mode/size support a useful median;
+  preserve batch variation and avoid strong tail-latency claims.
+- `fadvise` is advisory. OS read-byte counters support storage-read interpretation
+  but do not prove cold physical media or raw-device bandwidth.
+
+## Dataset and assumptions
+
+The original [event archive](data/events/events_q0.5_best_shrink1.csv.zip) contains
+**8,058 sessions, 665,453 requests, and 1,386,496 events**. A
+[200-session sample](data/events/events_q0.5_best_shrink1_n200.csv),
+[provenance record](data/events/provenance.json), and
+[signal settings](data/signal_settings.json) are included. Source: TraceLab v0.0.2;
+its raw database contains no prompt text.
+
+The local event export currently has:
+
+```text
+time, kind, sid, append_tokens, input_tokens, output_tokens,
+cache_tokens, shrinks_to, signal_truth
+```
+
+Request timing and token counts originate from the source trace. Tool/awaiting
+states are derived from recorded events. Typing, away, and close hints include
+model-derived assumptions; they are not observed editor activity. `signal_truth`
+is for offline analysis and must not be exposed to the policy.
+
+`append_tokens` includes output growth. `cache_tokens` is source input + output
+accounting, not proof of reusable Qwen token identity. Shrinks and compaction need
+explicit handling. The old audit's 97.3% above-16K figure refers to the original
+calibration limit; near-128K now covers about **50.26% of inferred request-prefix
+sizes**, not necessarily that fraction of complete sessions.
+
+Aima reported adding `prefill_tokens` and `provider_cached_tokens`; those columns
+are **not yet present in this checkout's CSV/ZIP**. Before using the update:
+
+1. Import the revised export and record its provenance/hash.
+2. Confirm whether `prefill_tokens` means newly appended history or all uncached
+   input computation; confirm the provider's cached-token accounting.
+3. Preserve `round_index` and investigate source `prefix_tokens` semantics.
+4. Audit counts, missing values, ordering, and compaction/reset cases. Historical
+   provider cache hits must not determine PARK's simulated or actual cache hits.
+
+Audit the existing archive without extracting it or loading a model:
 
 ```bash
-.venv/bin/python benchmarks/characterize_demotion.py --dry-run
-.venv/bin/python benchmarks/characterize_demotion.py --prefix-lengths 1024 --processes 1 --repeats 2 --warmup 1 --output results/demotion-smoke
+python3 benchmarks/audit_events.py --output results/dataset-audit-new/report.json
 ```
 
-After smoke-test metadata reports `complete`, collect the full sweep:
+Dataset regeneration uses a separate environment because the root and benchmark
+requirements pin different versions. See the [dataset pipeline instructions](docs/benchmarking.md#dataset-pipeline-setup).
 
-```bash
-.venv/bin/python benchmarks/characterize_demotion.py --output results/demotion-01
-```
+## Existing logical policy replay
 
-Defaults are 4 prefix sizes × 3 conditions × 5 process replicates: **60 sequential
-fresh workers**, with model load/prefill once per worker. Each records its first
-operation, 3 warmups, and 50 steady trials. This gives 60 first observations and
-3,000 steady observations; 180 warmups remain in the raw data but are excluded from
-summaries. Jobs are shuffled reproducibly; only one GPU worker runs at a time.
+[replay_events.py](benchmarks/replay_events.py) compares LRU, TTL tuned on training
+sessions, a PARK-inspired heuristic, and its signal-free ablation. It currently
+loads the original **1K–16K** costs; the extended measurements have not been
+integrated into its cost loader.
 
-“First” means the first benchmark operation after model initialization/prefill;
-it is not an untouched OS or CUDA runtime. Repeated allocations may use PyTorch's
-pinned allocator pool. Fresh tensor objects do not establish fresh OS allocations.
-`copy_reused` includes the first write into its destination buffers on its first
-copy. Later copies reuse those buffers. No global cache flushes are performed.
-
-Each copy is checked bit-for-bit outside timing. A CPU reference is created only
-after the first timed demotion, so validation cannot warm that first copy. Allocations
-are checked for shape/dtype/pinned status, not uninitialized contents. Validation
-and reference construction can warm steady measurements; inspect first and steady
-phases separately. Buffer freeing is outside the timed interval in every condition.
-
-Outputs include `samples.jsonl`, `summary.csv` (separate `first` and `steady` rows),
-`per_process_summary.csv`, process order, environment, and per-worker metadata/raw
-samples. Missing metrics are blank rather than zero. Metadata includes CPU affinity,
-GPU NUMA node, exact model commit, token hash, and tensor layouts. CPU/NUMA placement
-is inherited, not changed automatically; use the same launch placement for comparisons.
-Preserve worker-level variation: five first observations per condition do not provide
-a stable cold-start p95. Only top-level metadata status `complete` denotes success.
-Partial worker data survives errors. Existing output directories are rejected.
-
-This measures the complete per-layer copy path including host dispatch and completion
-synchronization, not raw DMA bandwidth. With a pool, model demotion using `copy_reused`;
-when allocation is required, use `allocate_copy`. Do not assume their independent
-medians add exactly. SSD characterization remains a separate follow-up.
-
-## Dataset preparation and provenance
-
-Aima's dataset pipeline and committed artifacts are included from the `aima` branch.
-The dataset environment below is separate from the benchmark environment because
-the two requirement files pin different package versions. Keep `.venv` for the
-benchmarks and `.venv-data` for dataset generation. No dependency installation is
-required just to read the existing CSV ZIP using the standard-library audit script.
-
-## Dataset pipeline setup
-
-```bash
-python3 -m venv .venv-data && \
-.venv-data/bin/python -m pip install -r requirements.txt
-```
-
-Download the raw trace into `data/raw/`:
-
-```bash
-mkdir -p data/raw
-curl -L -o data/raw/syfi_coding_trace.duckdb \
-  https://github.com/uw-syfi/TraceLab/releases/download/v0.0.2/syfi_coding_trace.duckdb
-```
-
-Source: [TraceLab v0.0.2](https://github.com/uw-syfi/TraceLab/releases/tag/v0.0.2) (CC BY 4.0).
-Tables: `rounds`, `timing_events`, `tool_calls`. It has no prompt text.
-
-## Dataset Collection
-
-Run in order from the repo root. Each step reads the previous step's output, so you only need to
-rerun from the step you change. Every random draw uses seed 0, so reruns give identical output.
-
-| Step | Script | What it does | Output |
-|---|---|---|---|
-| 1 | `scripts/extract_pauses.py` | Extracts every wait on a human: user messages, question prompts, session ends, with KV-cache size | `data/pauses.parquet` |
-| 2 | `scripts/flag_non_human.py` | Flags pauses that are not human think time: negative, too fast to type (keystroke-level model), automated loops | `data/pauses_flagged.parquet` |
-| 3 | `scripts/user_away.py` | Log-normal mixture on pause length, giving each pause P(user away) and a seeded away label | `data/pauses_away.parquet`, `data/away_model.json` |
-| 4 | `scripts/user_typing.py` | Typed vs pasted messages, per-user typing speed, giving when typing starts (upper and lower bound) | `data/pauses_typing.parquet`, `data/typing_model.json` |
-| 5 | `scripts/session_close.py` | Session-close evidence (same user restarts in the same project within 10 min) and close delay | `data/pauses_close.parquet` |
-| 6 | `scripts/make_signals.py` | Turns the ground truth into the signals a real system sees: awaiting user, away, back, typing, closed (with detection delay, misses, false alarms) | `data/signals.parquet`, `data/signal_settings.json` |
-| 7 | `scripts/export_events.py` | Exports requests (every TraceLab round) + signals as an event trace for the policy simulator | `data/events/events_*.csv` |
-| 8 | *to do* | Datasheet | |
-
-```bash
-.venv-data/bin/python scripts/extract_pauses.py
-.venv-data/bin/python scripts/flag_non_human.py
-.venv-data/bin/python scripts/user_away.py
-.venv-data/bin/python scripts/user_typing.py
-.venv-data/bin/python scripts/session_close.py
-.venv-data/bin/python scripts/make_signals.py
-.venv-data/bin/python scripts/export_events.py --sessions 200   # sample; drop --sessions for the full trace
-```
-
-Figures with the evidence for each step go to `figures/`.
-`notebooks/view_raw_data.ipynb` is a guided tour of the raw TraceLab tables.
-
-## Signals
-
-| Signal | Where it comes from | When it fires |
-|---|---|---|
-| `awaiting_user` | Recorded in TraceLab | The agent finishes its turn and waits on the human |
-| `away` | `user_away.py` + 3-min idle timeout | 3 min after the agent finishes, if the user has not started typing or answering |
-| `back` | `user_typing.py` | The user starts typing or answers, after an `away` |
-| `typing` | `user_typing.py` | The user starts typing a message (best and worst-case warning kept) |
-| `closed` | `session_close.py` | After a session ends; non-evidence closes fire when `close_ticket <= q`, swept over q = 0, 0.5, 1 |
-
-## Simulator input
-
-`scripts/export_events.py` writes the trace in the policy simulator's `Event(time, kind, sid, append_tokens)`
-format, one CSV row per event, `time` in seconds from the start of the trace:
-
-| kind | From | Meaning |
-|---|---|---|
-| `request` | TraceLab rounds | A request arrives; `append_tokens` = how much the session's KV cache grows |
-| `agent_tool` | TraceLab rounds | The agent is running tools; another request follows |
-| `awaiting`, `typing`, `away`, `closed` | `data/signals.parquet` | Presence signals (Step 6) |
-
-Extra columns: `cache_tokens` (true cache size after the request), `shrinks_to` (set when the history got
-shorter; trim the cache to `cache_tokens - append_tokens` before the request), `signal_truth`.
-
-Options: `--q` (closed-signal rate, default 0.5), `--typing best|worst`, `--shrink` (scale typing
-warnings), `--sessions N` (seeded sample). The full trace (8,058 sessions, 1.39M events, 117 MB CSV) is committed as
-`data/events/events_q0.5_best_shrink1.csv.zip`; the 200-session sample is committed
-as `data/events/events_q0.5_best_shrink1_n200.csv`. The ZIP is available without
-regenerating the pipeline. Its presence hints are model-derived scenario signals.
-
-The CSV uses the playground's core event names, but the existing loader needs an adapter
-for column names, cache shrinking, and input-versus-output accounting. The following
-constructs only basic events and **does not implement shrink handling**:
-
-```python
-ev = pd.read_csv("data/events/events_q0.5_best_shrink1_n200.csv")
-trace = [Event(r.time, r.kind, r.sid, int(r.append_tokens)) for r in ev.itertuples()]
-```
-
-## Asynchronous prefetch lead times
-
-[Prefetch harness](benchmarks/characterize_prefetch.py) schedules KV restoration in
-a background thread on a CUDA transfer stream. A separate main-thread deadline
-represents request arrival. It compares GPU-resident reuse against advance notice
-of 0, 0.5, 1, and 2 times the **measured restore p95**. Zero lead is demand restoration
-using the same thread/stream machinery. No model inference occurs during the lead
-interval; concurrent-load interference is a later experiment.
-
-The default calibration comes from `results/cpu-gpu-01`; disk uses
-`results/disk-fadvise-01` or `results/disk-buffered-01`. The harness checks model,
-immutable revision, GPU UUID, dtype, suffix length, and complete/valid calibration
-status. It saves calibration file hashes. Run from the repository root:
-
-```bash
-.venv/bin/python benchmarks/characterize_prefetch.py --dry-run
-.venv/bin/python benchmarks/characterize_prefetch.py --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --output results/prefetch-cpu-smoke
-# After smoke validation, collect the CPU matrix (3,000 measured samples):
-.venv/bin/python benchmarks/characterize_prefetch.py --output results/prefetch-cpu-01
-```
-
-Disk smoke, then a separate disk matrix, using the same SSD path as characterization:
-
-```bash
-.venv/bin/python benchmarks/characterize_prefetch.py --tiers disk --prefix-lengths 1024 --batches 1 --repeats 2 --warmup 1 --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache --output results/prefetch-disk-smoke
-.venv/bin/python benchmarks/characterize_prefetch.py --tiers disk --disk-dir /home/nwibawa/CS854/PARK/results/disk-cache --output results/prefetch-disk-01
-```
-
-Run GPU experiments sequentially. `--disk-cache buffered` selects the corresponding
-calibration; use a distinct output directory. `--local-files-only` prevents downloads
-if all model/tokenizer files for the pinned commit already exist locally.
-
-Raw JSONL records nominal and actual lead, arrival lateness, worker dispatch delay,
-restore completion, residual blocking, TTFT, and ready-prefix GPU holding time in
-MiB-seconds. Holding excludes partial residency/allocation during the copy and is
-not total GPU resource use. Disk reads retain OS byte counters and the original
-pageable-host staging path. Disk trials release any application CPU-cache seed.
-Copied/restored requests are checked against full-recompute logits outside timing.
-
-CPU scheduling/GIL delays can make a request arrive late and falsely suggest better
-overlap. Samples exceeding the default **2 ms arrival-lateness tolerance** remain in
-raw data but are excluded from latency summaries. Always inspect `late_arrivals`
-and `usable_samples` in `summary.csv`; metadata `complete` means numerical checks
-passed, not that every scheduling deadline was met. GPU baseline has no arrival
-deadline. Warmups are logged and excluded from summaries. A ready prefix may still
-incur Python dispatch/cache-wrapper overhead relative to the GPU baseline.
-
-This isolates prefetch readiness. It does not model false hints, cancellations,
-eviction, competing compute, request queues, or a production serving scheduler.
-vLLM validation follows collection of these measurements.
-
-## Aima's event dataset
-
-The dataset pipeline and committed artifacts were merged from
-`origin/aima` commit `fbc031fa719d8b9b623b956d6d7dd055dabbfff0` into this branch.
-[Provenance](data/events/provenance.json) records the initial selective import,
-including source details and SHA256 hashes. The [signal settings](data/signal_settings.json) describe the generated
-presence hints. Source activity is TraceLab v0.0.2; typing/away/close signals are
-model-derived experimental inputs, not observed user-presence telemetry.
-
-Audit the compressed dataset directly, without extracting its 117 MB CSV:
-
-```bash
-python3 benchmarks/audit_events.py
-```
-
-The default report is `results/dataset-audit-01/report.json`; choose a new `--output`
-to rerun. The audit ignores the archive's macOS metadata entry. It reports event
-counts, ordering, token accounting, shrink markers, logical cache sizes, and typing
-lead times; it does not run GPU inference or feed trace fields into the policy.
-
-The full dataset has 8,058 sessions and 1,386,496 events. About 97.3% of requests have
-logical retained-prefix counts above our measured 16K range. Token counts come from
-the source models, not the Qwen tokenizer. The CSV's `append_tokens` includes output
-growth, and shrink fields require explicit reconciliation. The exporter queries
-TraceLab `prefix_tokens` but does not export it. Do not silently treat cache growth
-as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace as
-the original workload. The current playground loader needs an adapter and explicit
-workload/calibration choices before full replay.
-
-## Dataset-aware logical replay pilot
-
-[Replay script](benchmarks/replay_events.py) compares LRU, TTL tuned on training
-sessions, a PARK-inspired signal heuristic, and its no-presence-signal ablation.
-It runs with standard Python; no GPU or dataset-generation environment is required.
-Preview selection, then explicitly acknowledge the reuse assumption to run:
+The default bounded workload has **150 complete sessions and 885 requests**.
+The seeded split has 45 training / 105 evaluation sessions, with 597 evaluation
+requests. This is a small selected subset of the full trace. See the
+[pilot summary](results/replay-pilot-next/summary.csv).
 
 ```bash
 python3 benchmarks/replay_events.py --dry-run
-python3 benchmarks/replay_events.py --reuse-assumption size-upper-bound --output results/replay-pilot-next
+python3 benchmarks/replay_events.py \
+  --reuse-assumption size-upper-bound --output results/replay-pilot-new
 ```
 
-Output directories must be new. The implementation was exercised locally in
-`results/replay-pilot-03`; the command above creates a separate reproducible run.
-Default selection retains **complete sessions** with at least two requests and all
-input/post-round cache sizes at most 16,384 tokens. It does not clip tokens, cut
-sessions mid-history, rescale contexts, or compress the shared clock. The current
-full dataset yields **150 eligible sessions, 885 requests, and 2,003 events**—only
-about 0.13% of all requests, so this is a biased bounded pilot, not a full-trace result.
+The explicit size-based reuse assumption is required. Shrink markers, shorter
+inputs, or inconsistent chronological growth invalidate reuse. The script reports
+**additional prefix-recovery delay, not full TTFT**. Variable-input prefill,
+decode, compute queues, link contention, and shared physical blocks are omitted;
+demotion/write costs are tallied without blocking the trace clock. Above-range
+cost lookups fail rather than extrapolate. Full modelling details are in the
+[replay protocol](docs/benchmarking.md#dataset-aware-logical-replay-pilot).
 
-The adapter uses `input_tokens` and `output_tokens` separately. It assumes retained
-history is reusable only under the explicit size-based scenario. A shrink marker,
-input shorter than previous post-round cache, or chronological growth discrepancy
-invalidates all reuse for that request. Subsequent cache size is input + output.
-Output tokens affect residency, not input-prefill charging. The pilot has 41 such
-invalidated requests. Source tokens are treated as Qwen-equivalent units for this
-logical experiment; real prompt/token identity is unavailable. A future export
-containing reusable-prefix counts would permit a stronger adapter.
+## Next implementation work
 
-**Reported latency is additional prefix-recovery delay, not full TTFT.** Common
-variable-input prefill and decode are omitted. A lost-prefix recomputation curve
-is approximated by measured full-recompute minus GPU-hit latency at the benchmark's
-fixed 256-token suffix. CPU/disk restore uses the measured asynchronous zero-lead
-signal-to-ready median. Costs interpolate between measured prefix sizes; below 1K
-they interpolate to an explicit zero-cost anchor, and above 16K they fail rather
-than extrapolate. Below-1K lookup counts and all calibration hashes are recorded.
-Percentiles summarize deterministic replay outputs, not hardware runtime uncertainty.
+No further broad characterization rerun is required before these steps.
 
-The default seeded split holds out entire sessions: 45 training / 105 evaluation
-sessions (288 / 597 requests). TTL is selected from 8/16/32/64 seconds by minimizing
-training total recovery milliseconds plus `--holding-price` × GPU MiB-seconds;
-the chosen TTL is frozen for evaluation. This objective is an exposed modelling
-choice, not a dollar estimate or a latency guarantee. All evaluation policies see
-the same events and GPU/CPU/SSD budgets, starting cold. Shared close hints apply
-to every policy; `--ignore-closed` disables them for all policies. The ablation
-removes typing/away/lifecycle signals while retaining the shared close treatment.
+| Priority | Deliverable | Completion check |
+|---|---|---|
+| 1 | Native and YaRN calibration-profile builder; profile selection in replay | Validate source metadata/hashes, keep contexts separate, expose interpolation limits, reject unsupported sizes |
+| Parallel | Updated dataset schema and provenance | New columns audited, meanings documented, ordering/reset cases checked |
+| 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
+| 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
+| 4 | Trace-to-vLLM request generator and event emitter | Session-consistent synthetic prefixes, explicit resets, target/actual lengths, timed activity/lifecycle events |
+| 5 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
 
-PARK uses only current/past signal state with decaying hand-set reuse probabilities.
-It prefetches on typing if expected restoration benefit exceeds an exposed holding
-penalty and transfer-overhead heuristic. It does not read `signal_truth` or future
-request times. GPU reservations and simultaneous source-tier residency are charged
-during prefetch; stale completions are cancelled. CPU/SSD overflow uses LRU spill or
-deletion. Demand requests can cancel other pending prefetches to make GPU room.
+The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of
+about 7 GiB**. Larger replay budgets must account for the largest selected cache;
+physical engine experiments must additionally reserve weights and workspace memory.
 
-This is a logical counterfactual model: request processing and output residency are
-instantaneous on the trace clock. Demotion/write costs are tallied but do not delay
-other events, and there is no link contention, compute queue, production KV-block
-allocator, or prefix sharing. Pooled pinned buffers are assumed. These limitations
-prevent interpreting its output as validated serving performance.
+For policy comparisons, keep the request/signal timeline identical across storage
+tiers and policies. Use the event's actual warning time, rather than giving SSD
+its own longer 2×-restore warning. Evaluate signal delays, misses, and false alarms
+as explicit sensitivity scenarios on the same workload.
 
-Files include selection/split provenance (`workload.json`), normalized events, TTL
-training scores, policy summaries, per-request and per-session outcomes, and action
-logs. Summary columns include mean/p95/p99 recovery proxy, resumed-request delay,
-tier residency integrals and peaks, migration bytes, prefetch use/waste, and worst
-per-session mean regression against LRU. Missing close hints can leave LRU caches
-resident for long sparse trace intervals; inspect both residency integrals and peaks.
+For the workload generator, independent random prompts of matching lengths would
+remove the shared-prefix structure. Use deterministic per-session histories,
+append new input, track actual generated output, and handle compaction/reset
+explicitly. Dataset events stand in for editor/runtime signals during replay;
+a deployed prototype needs real activity and lifecycle instrumentation.
 
-Useful controls: `--max-sessions`, `--max-tokens`, `--gpu-mib`, `--cpu-mib`,
-`--ssd-mib`, `--ttl-grid`, `--holding-price`, `--train-fraction`, and `--seed`.
-The largest selected cache must fit the GPU budget because partial residency is
-not modelled. Threshold and exclusion counts are always recorded; exclusion reasons
-can overlap. The original dataset and the policy-playground notebook are unchanged.
+The proposed PARK controller receives these events alongside cache-residency and
+transfer-completion feedback. A vLLM adapter must map sessions/context versions
+to actual prefix blocks and implement retention, demotion, restoration, and
+background prefetch while respecting active/shared references. These components
+are planned; the current replay is not a vLLM adapter.
+
+## Running and reproducing experiments
+
+Use the [detailed guide](docs/benchmarking.md) for installation and individual
+harness protocols. From the repository root, dependency-free previews are:
+
+```bash
+python3 benchmarks/characterize.py --dry-run
+python3 benchmarks/run_extended.py --dry-run \
+  --disk-dir results/disk-cache --output results/extended-smoke-new
+```
+
+Inspect the completed repeated suite:
+
+```bash
+.venv/bin/python benchmarks/run_extended.py \
+  --status --output results/extended-full-01
+```
+
+### Extending calibration beyond 16K
+
+This extension is complete. The [native-context protocol](docs/benchmarking.md#extending-calibration-beyond-16k)
+records the earlier smoke and collection steps; the completed extended results
+are the inputs for the next replay-calibration work.
+
+### Extended benchmark suite
+
+[run_extended.py](benchmarks/run_extended.py) runs inference, demotion, prefetch,
+and synthetic transfers sequentially. For a deliberate new collection, follow
+the [suite instructions](docs/benchmarking.md#extended-benchmark-suite) using fresh
+output paths. The full ten-repeat matrix took about eight hours on the recorded
+host. Existing results do not need to be recollected for the next implementation step.
+
+### Monitoring, resuming, and repeated collection
+
+The status command reports saved job states and whether the driver holds its
+same-host lock. A saved `running` flag alone can be stale. Use a persistent host
+terminal such as tmux for long collections. Resume an interrupted suite with its
+exact original command plus `--resume`; complete jobs are retained and partial
+attempts archived. See [monitoring and resume](docs/benchmarking.md#monitoring-resuming-and-repeated-collection).
+
+A finished suite can be `complete_with_skips`; inspect each skip. The only skip
+in the completed extension is the 1M-token synthetic buffer exceeding GPU VRAM.

@@ -50,12 +50,17 @@ def audit(path):
     shrink_count = decreases = mismatches = unsorted = initial_signals = growth_mismatches = 0
     shrink_target_differences = 0
     previous_cache = {}
+    accounting_fields = {'prefill_tokens', 'provider_cached_tokens'}
+    accounting = Counter()
     previous_time = None
     first_time = last_time = None
     with event_rows(path) as reader:
         required = {'time', 'kind', 'sid', 'append_tokens', 'cache_tokens', 'shrinks_to', 'input_tokens', 'output_tokens', 'signal_truth'}
         if not required.issubset(reader.fieldnames or []):
             raise ValueError(f'Missing columns: {required-set(reader.fieldnames or [])}')
+        fields = accounting_fields.intersection(reader.fieldnames or [])
+        if fields and fields != accounting_fields:
+            raise ValueError('Token-accounting extension requires both prefill_tokens and provider_cached_tokens.')
         for row in reader:
             t = float(row['time'])
             if not math.isfinite(t) or t < 0 or not row['sid']:
@@ -83,6 +88,21 @@ def audit(path):
                 if cache < append:
                     raise ValueError('Logical post-round cache smaller than append_tokens.')
                 mismatches += cache != input_tokens + output_tokens
+                if fields:
+                    accounting['requests'] += 1
+                    prefill = integer(row['prefill_tokens']) if row['prefill_tokens'] else None
+                    cached = integer(row['provider_cached_tokens']) if row['provider_cached_tokens'] else None
+                    accounting['prefill_missing'] += prefill is None
+                    accounting['provider_cached_missing'] += cached is None
+                    accounting['prefill_exceeds_input'] += prefill is not None and prefill > input_tokens
+                    accounting['provider_cached_exceeds_input'] += cached is not None and cached > input_tokens
+                    # These fields are not complementary; report this as descriptive, not invalid data.
+                    accounting['prefill_plus_provider_cached_differs_from_input'] += (
+                        prefill is not None and cached is not None and prefill + cached != input_tokens)
+                    old = previous_cache.get(sid, 0)
+                    expected = max(0, input_tokens - (cached or 0)) if cache < old else max(0, input_tokens - old)
+                    # Export uses round_index order, whereas this audit sees time order.
+                    accounting['prefill_formula_chronological_mismatches'] += prefill != expected
                 shrink_count += bool(row['shrinks_to'])
                 if row['shrinks_to']:
                     shrink_target_differences += integer(row['shrinks_to']) != cache - append
@@ -103,6 +123,7 @@ def audit(path):
             'chronological_growth_mismatches': growth_mismatches,
             'shrink_target_vs_logical_prefix_differences': shrink_target_differences,
             'signals_before_first_request': initial_signals, 'signal_truth_counts': dict(truths),
+            'token_accounting_extension': {'present': bool(fields), **dict(accounting)},
             'logical_prefix_tokens': describe(prefixes), 'post_round_cache_tokens': describe(cache_sizes),
             'append_tokens_including_output': describe(growth), 'typing_to_next_request_s': describe(leads),
             'typing_without_later_request': sum(map(len, pending.values())),
@@ -130,7 +151,12 @@ def main(argv=None):
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(report, indent=2)+'\n')
     print(json.dumps(report, indent=2))
-    return int(bool(report['ordering_regressions'] or report['cache_equals_input_plus_output_mismatches']))
+    extension = report['token_accounting_extension']
+    invalid_extension = any(extension.get(k, 0) for k in
+                            ['prefill_missing', 'provider_cached_missing',
+                             'prefill_exceeds_input', 'provider_cached_exceeds_input'])
+    return int(bool(report['ordering_regressions'] or report['cache_equals_input_plus_output_mismatches']
+                    or invalid_extension))
 
 
 if __name__ == '__main__':

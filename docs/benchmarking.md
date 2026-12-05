@@ -406,6 +406,8 @@ medians add exactly. SSD characterization was collected separately.
 ## Dataset preparation and provenance
 
 Aima's dataset pipeline and committed artifacts are included from the `aima` branch.
+The current export includes `prefill_tokens` and `provider_cached_tokens`; see
+the [schema notes](dataset.md) for the exact exporter formulas and merge audit.
 The dataset environment below is separate from the benchmark environment because
 the two requirement files pin different package versions. Keep `.venv` for the
 benchmarks and `.venv-data` for dataset generation. No dependency installation is
@@ -553,10 +555,11 @@ vLLM validation follows collection of these measurements.
 
 ## Aima's event dataset
 
-The dataset pipeline and committed artifacts were merged from
-`origin/aima` commit `fbc031fa719d8b9b623b956d6d7dd055dabbfff0` into this branch.
-[Provenance](../data/events/provenance.json) records the initial selective import,
-including source details and SHA256 hashes. The [signal settings](../data/signal_settings.json) describe the generated
+The dataset pipeline and artifacts were originally merged from
+`origin/aima` commit `fbc031fa719d8b9b623b956d6d7dd055dabbfff0`, then updated
+through `df0579fd5d5a103a6983499591c27da87f29ea54` with the new token columns.
+[Provenance](../data/events/provenance.json) records current SHA256 hashes and
+preserves the initial import record in its history. The [signal settings](../data/signal_settings.json) describe the generated
 presence hints. Source activity is TraceLab v0.0.2; typing/away/close signals are
 model-derived experimental inputs, not observed user-presence telemetry.
 
@@ -577,7 +580,10 @@ extended YaRN measurements now reach 130,816 prefix tokens, covering about
 50.26% of inferred request-prefix sizes; this is not whole-session coverage. Token counts come from
 the source models, not the Qwen tokenizer. The CSV's `append_tokens` includes output
 growth, and shrink fields require explicit reconciliation. The exporter queries
-TraceLab `prefix_tokens` but does not export it. Do not silently treat cache growth
+TraceLab `prefix_tokens` and now exports it as `provider_cached_tokens`; the
+derived `prefill_tokens` uses growth/shrink rules documented in the
+[schema notes](dataset.md). `round_index` is still not exported.
+Do not silently treat cache growth
 as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace as
 the original workload. The current playground loader needs an adapter and explicit
 workload/calibration choices before full replay.
@@ -610,7 +616,9 @@ invalidates all reuse for that request. Subsequent cache size is input + output.
 Output tokens affect residency, not input-prefill charging. The pilot has 41 such
 invalidated requests. Source tokens are treated as Qwen-equivalent units for this
 logical experiment; real prompt/token identity is unavailable. A future export
-containing reusable-prefix counts would permit a stronger adapter.
+with reconciled round ordering and verified reusable-prefix semantics would
+permit a stronger adapter. The added provider counter alone does not establish
+token identity or PARK cache hits, and is not used by the current replay.
 
 **Reported latency is additional prefix-recovery delay, not full TTFT.** Common
 variable-input prefill and decode are omitted. A lost-prefix recomputation curve

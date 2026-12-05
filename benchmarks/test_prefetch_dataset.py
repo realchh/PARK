@@ -74,6 +74,32 @@ class PrefetchDatasetTests(unittest.TestCase):
             self.assertEqual(report['chronological_growth_mismatches'], 0)
             self.assertEqual(report['shrink_target_vs_logical_prefix_differences'], 1)
 
+    def test_new_token_fields_follow_growth_and_shrink_not_provider_misses(self):
+        fields = ['time', 'kind', 'sid', 'append_tokens', 'input_tokens', 'output_tokens',
+                  'cache_tokens', 'shrinks_to', 'signal_truth', 'prefill_tokens', 'provider_cached_tokens']
+        # First request may already have provider hits. Ordinary growth uses previous
+        # post-round size; shrinking history uses the provider count instead.
+        rows = [dict(zip(fields, row)) for row in [
+            [0, 'request', 's', 1100, 1000, 100, 1100, '', '', 1000, 900],
+            [1, 'request', 's', 200, 1200, 100, 1300, '', '', 100, 800],
+            [2, 'request', 's', 0, 500, 100, 600, 500, '', 100, 400]]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'events.csv'
+            def write():
+                with path.open('w', newline='') as f:
+                    w = csv.DictWriter(f, fieldnames=fields)
+                    w.writeheader()
+                    w.writerows(rows)
+            write()
+            extension = audit(path)['token_accounting_extension']
+            self.assertTrue(extension['present'])
+            self.assertEqual(extension['requests'], 3)
+            self.assertEqual(extension['prefill_formula_chronological_mismatches'], 0)
+            self.assertEqual(extension['prefill_plus_provider_cached_differs_from_input'], 2)
+            rows[1]['provider_cached_tokens'] = 1300
+            write()
+            self.assertEqual(audit(path)['token_accounting_extension']['provider_cached_exceeds_input'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

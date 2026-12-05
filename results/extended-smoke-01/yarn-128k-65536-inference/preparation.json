@@ -1,0 +1,35 @@
+[
+  {
+    "prefix_tokens": 65536,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 18403.765315,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 65536,
+    "batch": 0,
+    "mode": "disk",
+    "prefix_prefill_ms": 18713.787905,
+    "gpu_to_cpu_ms": 2097.999607,
+    "disk_write_fsync_ms": 5864.238501,
+    "disk_file_bytes": 3758112174
+  },
+  {
+    "prefix_tokens": 65536,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 65536,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 19460.37613,
+    "gpu_to_cpu_ms": 449.067411,
+    "disk_write_fsync_ms": null
+  }
+]

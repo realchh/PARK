@@ -1,0 +1,76 @@
+{
+  "status": "complete",
+  "started_utc": "2026-12-02T16:27:06.442412+00:00",
+  "arguments": {
+    "input": "data/events/events_q0.5_best_shrink1.csv.zip",
+    "calibration_root": "results",
+    "output": "results/replay-pilot-01",
+    "reuse_assumption": "size-upper-bound",
+    "max_tokens": 16384,
+    "max_sessions": 200,
+    "seed": 42,
+    "train_fraction": 0.3,
+    "gpu_mib": 1024,
+    "cpu_mib": 3500,
+    "ssd_mib": 20000,
+    "ttl_grid": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "holding_price": 0.0005,
+    "ignore_closed": false,
+    "dry_run": false
+  },
+  "harness_sha256": "ea6c80c4f114eb54c5e0a8920f2621d21df92d94d5bf443900429f44a9ccaf48",
+  "calibration_sources": {
+    "cpu-gpu-01": {
+      "metadata.json": "7a14205180960c32cb8b5c882b8465adc7bd9fb921da22c0823fd132d98eae6d",
+      "summary.csv": "868189064661ec47d073c29ae298cdb61a0e25e554bcba8a492772c3a6560440"
+    },
+    "disk-fadvise-01": {
+      "metadata.json": "6500991c6468cf31f932885eb307d67239727a683e3807491cf16aeb1c59a357",
+      "summary.csv": "19a8f7b95967c2dd5fe8bc98f532f29c5e2cd761a1f9de9341cb31e61d7c13eb",
+      "preparation.json": "0cd228eb44c57728ae8fd1535fda4a39a8a09f848770196028bd5752534af6ef"
+    },
+    "demotion-01": {
+      "metadata.json": "d7011867af65a09678262a39c8c52bff1f6df0ebeae8598b31fdfd73c26bb533",
+      "summary.csv": "2cefd31a81fca4478a74596f4648b216e1559320dd93174613e65f28c0f67290"
+    },
+    "prefetch-cpu-01": {
+      "metadata.json": "9559f2ecff6b59203c7ede635aa5a7305ca869be02fedc969093feb6d268833a",
+      "summary.csv": "6aaf7a2924562ce6c9744fd0e0f1b7ceb903d6bfc9a380e583b8ae50fb369159"
+    },
+    "prefetch-disk-01": {
+      "metadata.json": "dc1261b600dbc5ae94180cfe26dc1d2ffb9669925b02f2a3c6ed9aeaed9074d9",
+      "summary.csv": "550daa1cdd2f60d63e20cf4e0304b39c0658a8e466299868c336c6a71931cf85"
+    }
+  },
+  "model": "Qwen/Qwen2.5-Coder-7B",
+  "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+  "mib_per_token": 0.0546875,
+  "limitations": [
+    "Logical size-based reuse upper bound; no verified token identity.",
+    "Shrink/input-drop/accounting anomalies conservatively invalidate all reuse.",
+    "Input/output token counts are source-model units, treated as Qwen-equivalent in this pilot.",
+    "Extra prefix-recovery proxy only; variable new-input prefill and decode omitted.",
+    "Cache changes occur at request timestamps; generated outputs become resident immediately.",
+    "Demotion/write delays are recorded, not simulated as pending transfers or request stalls.",
+    "No compute queues, link contention, shared prefixes, or production block allocator.",
+    "Pooled pinned memory assumed; SSD write costs have only setup calibration samples.",
+    "Piecewise-linear interpolation, with explicit zero-cost anchor below 1K; no upper extrapolation.",
+    "Complete bounded-session selection is a biased pilot, not representative of the full dataset.",
+    "Close hints shared across policies unless globally disabled; PARK ablation omits other signals.",
+    "Pending prefetch has double residency; cancellation charges full nominal transfer volume."
+  ],
+  "chosen_ttl_s": 32,
+  "tuning_objective": "training total extra recovery ms + holding_price * GPU MiB-seconds",
+  "calibration_lookup_calls": {
+    "demote": 810,
+    "cpu": 1372,
+    "write": 179
+  },
+  "below_1K_zero_anchor_interpolations": {},
+  "finished_utc": "2026-12-02T16:27:06.933921+00:00"
+}

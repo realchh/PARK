@@ -1,0 +1,26 @@
+[
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "recompute",
+    "prefix_prefill_ms": null,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "cpu",
+    "prefix_prefill_ms": 149.475228,
+    "gpu_to_cpu_ms": 39.673423,
+    "disk_write_fsync_ms": null
+  },
+  {
+    "prefix_tokens": 1024,
+    "batch": 0,
+    "mode": "gpu",
+    "prefix_prefill_ms": 148.640325,
+    "gpu_to_cpu_ms": null,
+    "disk_write_fsync_ms": null
+  }
+]

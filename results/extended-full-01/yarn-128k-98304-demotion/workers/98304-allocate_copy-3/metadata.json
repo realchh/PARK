@@ -1,0 +1,855 @@
+{
+  "status": "complete",
+  "pid": 213990,
+  "replicate": 3,
+  "prefix_tokens": 98304,
+  "condition": "allocate_copy",
+  "gpu": {
+    "uuid": "GPU-eba7f2b5-213d-9274-b5e1-62642459c7dc",
+    "name": "NVIDIA RTX A6000",
+    "pci_bus_id": "00000000:AF:00.0",
+    "memory_mib": "49140",
+    "driver": "595.91.07"
+  },
+  "topology": {
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+    ],
+    "gpu_numa_node": "1",
+    "numa_policy": "inherited; not changed by harness"
+  },
+  "packages": {
+    "torch": "2.6.0+cu124",
+    "transformers": "4.51.3",
+    "safetensors": "0.8.0",
+    "numpy": "2.2.5"
+  },
+  "started_utc": "2026-12-03T05:11:28.010817+00:00",
+  "model_commit": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+  "torch_cuda": "12.4",
+  "context": "yarn-128k",
+  "model_config": {
+    "vocab_size": 152064,
+    "max_position_embeddings": 131072,
+    "hidden_size": 3584,
+    "intermediate_size": 18944,
+    "num_hidden_layers": 28,
+    "num_attention_heads": 28,
+    "use_sliding_window": false,
+    "sliding_window": null,
+    "max_window_layers": 28,
+    "num_key_value_heads": 4,
+    "hidden_act": "silu",
+    "initializer_range": 0.02,
+    "rms_norm_eps": 1e-06,
+    "use_cache": true,
+    "rope_theta": 1000000.0,
+    "rope_scaling": {
+      "rope_type": "yarn",
+      "factor": 4.0,
+      "original_max_position_embeddings": 32768
+    },
+    "attention_dropout": 0.0,
+    "return_dict": true,
+    "output_hidden_states": false,
+    "output_attentions": false,
+    "torchscript": false,
+    "torch_dtype": "bfloat16",
+    "use_bfloat16": false,
+    "tf_legacy_loss": false,
+    "pruned_heads": {},
+    "tie_word_embeddings": false,
+    "chunk_size_feed_forward": 0,
+    "is_encoder_decoder": false,
+    "is_decoder": false,
+    "cross_attention_hidden_size": null,
+    "add_cross_attention": false,
+    "tie_encoder_decoder": false,
+    "max_length": 20,
+    "min_length": 0,
+    "do_sample": false,
+    "early_stopping": false,
+    "num_beams": 1,
+    "num_beam_groups": 1,
+    "diversity_penalty": 0.0,
+    "temperature": 1.0,
+    "top_k": 50,
+    "top_p": 1.0,
+    "typical_p": 1.0,
+    "repetition_penalty": 1.0,
+    "length_penalty": 1.0,
+    "no_repeat_ngram_size": 0,
+    "encoder_no_repeat_ngram_size": 0,
+    "bad_words_ids": null,
+    "num_return_sequences": 1,
+    "output_scores": false,
+    "return_dict_in_generate": false,
+    "forced_bos_token_id": null,
+    "forced_eos_token_id": null,
+    "remove_invalid_values": false,
+    "exponential_decay_length_penalty": null,
+    "suppress_tokens": null,
+    "begin_suppress_tokens": null,
+    "architectures": [
+      "Qwen2ForCausalLM"
+    ],
+    "finetuning_task": null,
+    "id2label": {
+      "0": "LABEL_0",
+      "1": "LABEL_1"
+    },
+    "label2id": {
+      "LABEL_0": 0,
+      "LABEL_1": 1
+    },
+    "tokenizer_class": null,
+    "prefix": null,
+    "bos_token_id": 151643,
+    "pad_token_id": null,
+    "eos_token_id": 151643,
+    "sep_token_id": null,
+    "decoder_start_token_id": null,
+    "task_specific_params": null,
+    "problem_type": null,
+    "_name_or_path": "Qwen/Qwen2.5-Coder-7B",
+    "_attn_implementation_autoset": false,
+    "transformers_version": "4.51.3",
+    "model_type": "qwen2"
+  },
+  "token_sha256": "7d3c9d7a256e71272c3b40433288b44d03310d1e6632572cec8092cf96bebfeb",
+  "kv_bytes": 5637144576,
+  "tensor_shapes": [
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ],
+    [
+      1,
+      4,
+      98304,
+      128
+    ]
+  ],
+  "tensor_strides": [
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ],
+    [
+      50331648,
+      128,
+      512,
+      1
+    ]
+  ],
+  "buffer_layout": "contiguous pinned CPU tensors; same shape/dtype as original harness",
+  "first_scope": "first benchmark operation after model load/prefill; no prior benchmark pinned allocation",
+  "finished_utc": "2026-12-03T05:12:39.023610+00:00"
+}

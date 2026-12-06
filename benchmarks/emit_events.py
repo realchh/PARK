@@ -2,16 +2,19 @@
 
 Activity events (typing, away)
 Lifecycle events (awaiting, agent_tool, closed)
+
+Sessions are chosen exactly as in generate_requests.py (same --sessions, --seed, --cap and
+--keep-long), so the controller only hears about sessions that also send requests.
 """
 import argparse
 from dataclasses import dataclass
 import json
 from pathlib import Path
-import random
 import time
 import urllib.request
 
 from audit_events import event_rows
+from generate_requests import CAP, load_requests
 
 CATEGORY = {'typing': 'activity', 'away': 'activity',
             'awaiting': 'lifecycle', 'agent_tool': 'lifecycle', 'closed': 'lifecycle'}
@@ -24,14 +27,12 @@ class Signal:
     kind: str
 
 
-def load_signals(path, sessions=None, seed=0):
+def load_signals(path, sessions=None, seed=0, drop_over=None):
+    keep = set(load_requests(path, sessions, seed, drop_over)[0]) if sessions or drop_over else None
     with event_rows(Path(path)) as reader:
-        rows = [Signal(float(r['time']), r['sid'], r['kind']) for r in reader if r['kind'] in CATEGORY]
-    if sessions:
-        ids = sorted({s.session_id for s in rows})
-        keep = set(random.Random(seed).sample(ids, min(sessions, len(ids))))
-        rows = [s for s in rows if s.session_id in keep]
-    return sorted(rows, key=lambda s: s.trace_time) 
+        rows = [Signal(float(r['time']), r['sid'], r['kind']) for r in reader
+                if r['kind'] in CATEGORY and (keep is None or r['sid'] in keep)]
+    return sorted(rows, key=lambda s: s.trace_time)
 
 
 def message(seq, signal):
@@ -53,14 +54,17 @@ def network_delay_s(signal, delay_ms):
     return delay_ms / 1000
 
 
-def emit(signals, send, speed=60.0, delay_ms=0.0, clock=time.monotonic, sleep=time.sleep):
-    """Send each signal when its trace time (divided by speed) plus network delay comes due."""
+def emit(signals, send, speed=60.0, delay_ms=0.0, clock=time.monotonic, sleep=time.sleep,
+         t0=None, start=None):
+    """Send each signal when its trace time (divided by speed) plus network delay comes due.
+    t0 (trace seconds) and start (clock value) default to the first signal and now; the launcher
+    passes shared values so signals and requests stay on one clock."""
     if not signals:
         return {'sent': 0}
-    t0 = signals[0].trace_time
+    t0 = signals[0].trace_time if t0 is None else t0
     plan = sorted(((s.trace_time - t0) / speed + network_delay_s(s, delay_ms), seq, s)
                   for seq, s in enumerate(signals))
-    start = clock()
+    start = clock() if start is None else start
     late = []
     for due, seq, signal in plan:
         wait = due - (clock() - start)
@@ -80,6 +84,9 @@ def main():
     ap.add_argument('--url', default='http://127.0.0.1:8765/events')
     ap.add_argument('--speed', type=float, default=60.0, help='trace seconds per wall-clock second')
     ap.add_argument('--sessions', type=int, help='seeded random sample of N sessions')
+    ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--cap', type=int, default=CAP, help='drop sessions needing more tokens than this')
+    ap.add_argument('--keep-long', action='store_true', help='keep sessions longer than --cap')
     ap.add_argument('--start', type=float, help='window start, trace seconds (default: first signal)')
     ap.add_argument('--hours', type=float, help='only replay this many trace hours from --start')
     ap.add_argument('--limit', type=int, help='send only the first N signals')
@@ -87,7 +94,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='print signals instead of sending, without waiting')
     args = ap.parse_args()
 
-    signals = load_signals(args.events, args.sessions)
+    signals = load_signals(args.events, args.sessions, args.seed, None if args.keep_long else args.cap)
     if args.hours and signals:
         start = signals[0].trace_time if args.start is None else args.start
         signals = [s for s in signals if start <= s.trace_time < start + args.hours * 3600]

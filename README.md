@@ -9,7 +9,7 @@ and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
 ## Current status
 
-Last reviewed: **2026-12-05**.
+Last reviewed: **2026-12-06**.
 
 | Workstream | State | Evidence / next gap |
 |---|---|---|
@@ -18,7 +18,8 @@ Last reviewed: **2026-12-05**.
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
 | Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters and `round_index`; provider-specific cache semantics still need confirmation |
 | Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
-| Shared policy controller and vLLM integration | Planned | No trace-to-vLLM workload driver, signal-ingestion service, or PARK engine adapter implemented yet |
+| Event emitter and request generator | Implemented; tested against mocks | Signals and session-consistent requests (sessions over 130K dropped) replay on the trace clock; not yet run against real vLLM or the controller |
+| Shared policy controller and vLLM integration | Planned | No signal-ingestion service or PARK engine adapter implemented yet |
 
 **What the results establish:** measured cache-operation costs and successful
 cache/recompute consistency checks on the characterized system. The existing
@@ -178,6 +179,111 @@ demotion/write costs are tallied without blocking the trace clock. Above-range
 cost lookups fail rather than extrapolate. Full modelling details are in the
 [replay protocol](docs/benchmarking.md#dataset-aware-logical-replay-pilot).
 
+## Event emitter and request generator
+
+A live experiment needs two inputs, and the dataset supplies both:
+
+| Program | Sends | To | Stands in for |
+|---|---|---|---|
+| [emit_events.py](benchmarks/emit_events.py) | Signal rows: `typing`, `away` (activity); `awaiting`, `agent_tool`, `closed` (lifecycle) | PARK controller | Editor and agent-runtime instrumentation |
+| [generate_requests.py](benchmarks/generate_requests.py) | `request` rows as token-ID prompts | vLLM (`/v1/completions`) | The coding agent calling the model |
+
+The controller decides what to retain, demote or prefetch from the signals; vLLM
+does the real prefill/decode and holds the caches. Without the generator there is
+no cache to manage; without the emitter PARK has no hints and behaves like a
+plain cache.
+
+**Event emitter.** Each signal is one JSON POST
+(`seq`, `session_id`, `kind`, `category`, `trace_time`, `sent_at`), sent at
+`(trace_time - t0) / speed` plus an optional fixed `--delay-ms` (the hook for the
+network-latency model). `signal_truth` is never sent. `seq` lets the receiver
+detect loss, duplication and reordering; `sent_at` measures delivery delay.
+
+**Request generator.** TraceLab has token counts but no text, so each session
+keeps a deterministic synthetic token history (seeded by run seed and session ID;
+IDs 1,000-150,000, below Qwen2.5's special tokens). Per request, in `round_index`
+order: reuse the history (on a shrink, cut it to `provider_cached_tokens` first),
+append fresh tokens up to `input_tokens`, and request exactly `output_tokens`
+(`min_tokens = max_tokens`, `ignore_eos`). Generated token IDs
+(`return_token_ids`) are appended to the history, so the next round shares the
+full prefix. One thread per session; a request waits for its session's previous
+reply. Each request is logged with trace size, sent size, `capped`, vLLM's
+`cached_tokens` and latency.
+
+**Long sessions are dropped.** Qwen2.5-Coder-7B on the A6000 holds at most
+130,816 tokens (YaRN), but TraceLab requests reach 1,000,255. By default the
+generator drops every session in which any request needs more than `--cap`
+(default 130,816) prompt-plus-output tokens, matching the logical replay, which
+keeps only complete sessions that fit and never clips, cuts or rescales histories.
+Every request sent therefore has its true trace size and cost. The emitter selects
+sessions through the same function (same `--sessions`, `--seed`, `--cap`,
+`--keep-long`), so the controller never receives signals for a dropped session.
+
+| Dataset | Sessions kept | Requests kept |
+|---|---|---|
+| n200 sample | 152 of 200 (76%) | 2,793 of 15,718 (18%) |
+| Full export | 6,109 of 8,058 (76%) | 110,335 of 665,453 (17%) |
+
+The kept sessions average about 18 requests and the dropped ones about 285, so the
+result is biased toward short, small sessions; report it as such. Signal timing is
+unaffected for kept sessions.
+
+`--keep-long` keeps those sessions and caps them instead: prompt plus output never
+exceed `--cap`, and a capped session stops growing and keeps reusing its first
+tokens. This preserves the full timing and load but underestimates recompute
+costs above 130K (60.6 s at 130K), may change eviction order among very large
+sessions, and lowers memory pressure. Use it only as an explicitly labelled
+sensitivity run; each request is logged with `trace_input_tokens`,
+`prompt_tokens` and `capped`.
+
+The policy must use cache sizes reported by vLLM, not the dataset's token columns.
+
+**Speed.** `--speed` divides trace gaps but not GPU compute or transfer time, so
+high speeds shrink warnings relative to restores and understate PARK. Use
+`--speed 1` on a short, busy window (`--start`, `--hours`) for results, with the
+same speed and window on both programs. High speeds are for correctness tests only.
+
+**Real-time runs.** [busy_windows.py](benchmarks/busy_windows.py) lists the
+busiest non-overlapping trace windows (most sessions sending requests), to choose
+`--start`. Use the full export: the n200 sample peaks at 7 sessions per hour,
+while the full export reaches 147 (406 requests in the busiest hour).
+[run_replay.py](benchmarks/run_replay.py) then replays one window with both
+programs on a shared clock (same sessions, trace origin and wall-clock start), so
+each signal keeps its lead over the request it precedes. It writes
+`requests.jsonl`, `signals.jsonl` and `summary.json` (settings and results) to a
+new `--out` directory.
+
+```bash
+.venv/bin/python benchmarks/busy_windows.py --events data/events/events_q0.5_best_shrink1.csv.zip
+.venv/bin/python benchmarks/run_replay.py --events data/events/events_q0.5_best_shrink1.csv.zip \
+  --start 21359400 --hours 1 --speed 1 --out results/replay-run-01   # add --dry-run to preview
+```
+
+**Testing.** [mock_receiver.py](benchmarks/mock_receiver.py) checks signal fields,
+rejects truth labels, and reports loss, reordering and delivery delay.
+[mock_vllm.py](benchmarks/mock_vllm.py) answers `/v1/completions`, checks pinned
+output lengths and the context limit, and imitates prefix caching on 16-token
+blocks without eviction (an upper bound on hits). Results: 2,000 signals from 26
+sessions at 20,000x with no loss or reordering (median delivery 0.98 ms); 32
+requests from 5 sessions with 0 errors, 0 wrong output lengths and 84.6% of
+prompt tokens reused. Unit tests: [test_emitter.py](benchmarks/test_emitter.py),
+[test_generator.py](benchmarks/test_generator.py).
+
+```bash
+# terminals 1 and 2: mock servers (each keeps running; Ctrl+C prints its summary)
+.venv/bin/python benchmarks/mock_receiver.py          # :8765
+.venv/bin/python benchmarks/mock_vllm.py              # :8000
+# terminal 3: replay (add --dry-run to preview)
+.venv/bin/python benchmarks/emit_events.py --sessions 5 --speed 1000000
+.venv/bin/python benchmarks/generate_requests.py --sessions 5 --speed 1000000
+# tests
+cd benchmarks && ../.venv/bin/python -m unittest test_emitter test_generator
+```
+
+Before real runs: start vLLM with prefix caching, `--max-model-len 130816` (YaRN)
+and `--enable-prompt-tokens-details`, and confirm it returns `token_ids`;
+otherwise only the prompt part of each history is reusable.
+
 ## Next implementation work
 
 No further broad characterization rerun is required before these steps.
@@ -188,7 +294,7 @@ No further broad characterization rerun is required before these steps.
 | Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
 | 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
 | 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
-| 4 | Trace-to-vLLM request generator and event emitter | Session-consistent synthetic prefixes, explicit resets, target/actual lengths, timed activity/lifecycle events |
+| 4 | ~~Trace-to-vLLM request generator and event emitter~~ | Done (see [below](#event-emitter-and-request-generator)); remaining: run against real vLLM and confirm `return_token_ids` and cached-token reporting |
 | 5 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
 
 The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of

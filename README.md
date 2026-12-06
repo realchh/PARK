@@ -16,7 +16,7 @@ Last reviewed: **2026-12-05**.
 | Hardware characterization | Complete for the recorded setup | Actual GPU inference, restoration, demotion, and asynchronous-prefetch measurements |
 | Long-context extension | Complete through 130,816 prefix tokens | Separate native and factor-4 YaRN configurations; 256-token suffix |
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
-| Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters; round-order and provider-specific semantics still need reconciliation |
+| Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters and `round_index`; provider-specific cache semantics still need confirmation |
 | Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
 | Shared policy controller and vLLM integration | Planned | No trace-to-vLLM workload driver, signal-ingestion service, or PARK engine adapter implemented yet |
 
@@ -113,7 +113,7 @@ its raw database contains no prompt text.
 The local event export currently has:
 
 ```text
-time, kind, sid, append_tokens, prefill_tokens, provider_cached_tokens,
+time, kind, sid, round_index, append_tokens, prefill_tokens, provider_cached_tokens,
 input_tokens, output_tokens, cache_tokens, shrinks_to, signal_truth
 ```
 
@@ -137,8 +137,9 @@ fallback when post-round cache size shrinks; it is not a count of user typing
 alone or generally the complement of `provider_cached_tokens`.
 
 See the [dataset schema and merge audit](docs/dataset.md) for formulas and
-remaining interpretation gaps. The export still omits `round_index`, and the
-existing 74 chronological growth discrepancies remain. Historical provider
+remaining interpretation gaps. The export now includes `round_index`; the 74
+chronological growth discrepancies come from 35 parallel tool-result rounds that
+are correct in round order (see the schema notes). Historical provider
 cache hits must not determine PARK's simulated or actual cache hits. The current
 replay keeps its explicit size-based reuse assumption and ignores the new counters.
 
@@ -184,7 +185,7 @@ No further broad characterization rerun is required before these steps.
 | Priority | Deliverable | Completion check |
 |---|---|---|
 | 1 | Native and YaRN calibration-profile builder; profile selection in replay | Validate source metadata/hashes, keep contexts separate, expose interpolation limits, reject unsupported sizes |
-| Parallel | Reconcile source token semantics and round ordering | Updated columns/provenance are merged; preserve round_index and resolve the remaining chronological discrepancies |
+| Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
 | 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
 | 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
 | 4 | Trace-to-vLLM request generator and event emitter | Session-consistent synthetic prefixes, explicit resets, target/actual lengths, timed activity/lifecycle events |

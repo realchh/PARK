@@ -582,7 +582,7 @@ the source models, not the Qwen tokenizer. The CSV's `append_tokens` includes ou
 growth, and shrink fields require explicit reconciliation. The exporter queries
 TraceLab `prefix_tokens` and now exports it as `provider_cached_tokens`; the
 derived `prefill_tokens` uses growth/shrink rules documented in the
-[schema notes](dataset.md). `round_index` is still not exported.
+[schema notes](dataset.md). `round_index` is now exported.
 Do not silently treat cache growth
 as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace as
 the original workload. The current playground loader needs an adapter and explicit

@@ -65,7 +65,7 @@ def emit(signals, send, speed=60.0, delay_ms=0.0, clock=time.monotonic, sleep=ti
     plan = sorted(((s.trace_time - t0) / speed + network_delay_s(s, delay_ms), seq, s)
                   for seq, s in enumerate(signals))
     start = clock() if start is None else start
-    late = []
+    late, errors = [], []
     for due, seq, signal in plan:
         wait = due - (clock() - start)
         if wait > 0:
@@ -73,9 +73,12 @@ def emit(signals, send, speed=60.0, delay_ms=0.0, clock=time.monotonic, sleep=ti
         late.append(max(0.0, clock() - start - due))
         body = message(seq, signal)
         body['sent_at'] = time.time()
-        send(body)
-    return {'sent': len(plan), 'max_late_ms': round(1000 * max(late), 3),
-            'wall_s': round(clock() - start, 3)}
+        try:
+            send(body)
+        except Exception as error:  # keep the replay on schedule; report failures at the end
+            errors.append(str(error))
+    return {'sent': len(plan), 'errors': len(errors), 'first_error': errors[0] if errors else None,
+            'max_late_ms': round(1000 * max(late), 3), 'wall_s': round(clock() - start, 3)}
 
 
 def main():

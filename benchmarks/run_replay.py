@@ -72,7 +72,9 @@ def main():
           f'about {args.hours * 60 / args.speed:.1f} min at {args.speed:g}x')
     if args.dry_run:
         return
-    args.out.mkdir(parents=True, exist_ok=False)
+    if args.out.exists():
+        raise SystemExit(f'{args.out} already exists; choose a new --out so earlier results are kept')
+    args.out.mkdir(parents=True)
     with (args.out / 'requests.jsonl').open('w') as request_log, \
             (args.out / 'signals.jsonl').open('w') as signal_log:
         send = http_sender(args.signals_url)

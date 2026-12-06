@@ -16,16 +16,23 @@
     "dry_run": false
   },
   "dropped_sessions": 48,
+  "signals": {
+    "sent": 30,
+    "errors": 0,
+    "first_error": null,
+    "max_late_ms": 19.529,
+    "wall_s": 5.868
+  },
   "requests": {
     "sent": 25,
-    "errors": 25,
+    "errors": 0,
     "sessions": 7,
     "capped_requests": 0,
     "capped_sessions": 0,
     "prompt_tokens": 546083,
-    "cached_tokens": null,
+    "cached_tokens": 383072,
     "output_mismatch": 0,
-    "max_late_ms": 55.64,
-    "wall_s": 5.881
+    "max_late_ms": 23.353,
+    "wall_s": 5.871
   }
 }

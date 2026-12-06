@@ -294,8 +294,7 @@ No further broad characterization rerun is required before these steps.
 | Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
 | 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
 | 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
-| 4 | ~~Trace-to-vLLM request generator and event emitter~~ | Done (see [below](#event-emitter-and-request-generator)); remaining: run against real vLLM and confirm `return_token_ids` and cached-token reporting |
-| 5 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
+| 4 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
 
 The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of
 about 7 GiB**. Larger replay budgets must account for the largest selected cache;

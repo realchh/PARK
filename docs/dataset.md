@@ -24,6 +24,7 @@ token IDs are unavailable. Source token counts are not Qwen tokenizer identities
 | `time` | Seconds from trace start, rounded to milliseconds |
 | `kind` | request, agent_tool, awaiting, typing, away, or closed |
 | `sid` | Source session identifier |
+| `round_index` | Source round number within the session (request rows only) |
 | `append_tokens` | Nonnegative increase in post-round input+output count; includes output growth |
 | `input_tokens` | Source `input_tokens_total` for the round |
 | `output_tokens` | Source output-token count |
@@ -92,7 +93,11 @@ chronological-formula differences are reported separately from hard validation.
 
 ## Remaining work
 
-1. Export `round_index` and reconcile chronological/round-order discrepancies.
+1. ~~Export `round_index` and reconcile chronological/round-order discrepancies.~~
+   Done. Sorting requests by `(sid, round_index)` gives consistent growth. 35 Claude
+   tool-result rounds (28 sessions) have a request time earlier than the previous
+   round (median 115 s), likely from parallel tool or sub-agent execution; token
+   fields are computed in round order, so they are correct, only out of time order.
 2. Confirm source-provider `prefix_tokens` accounting, including first-round,
    tool-result, missing-counter, and compacted-history cases.
 3. Define token-history construction explicitly for synthetic vLLM requests;

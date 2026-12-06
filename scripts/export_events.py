@@ -60,6 +60,7 @@ def requests_and_tools(db, sessions):
     prefill = np.where(growth < 0, r.input_tokens_total - r.prefix_tokens.fillna(0), r.input_tokens_total - prev)
     req = pd.DataFrame({
         "time": r.request_at, "kind": "request", "sid": r.session_id,
+        "round_index": r.round_index,
         "append_tokens": growth.clip(lower=0).astype(int),
         "prefill_tokens": np.clip(prefill, 0, None).astype(int),
         "provider_cached_tokens": r.prefix_tokens,

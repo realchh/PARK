@@ -1,0 +1,11 @@
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.55it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.68it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.71it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.24it/s]
+prefix=130816 batch=0 mode=gpu: 2 samples
+prefix=130816 batch=0 mode=cpu: 2 samples
+prefix=130816 batch=0 mode=disk: 2 samples
+prefix=130816 batch=0 mode=recompute: 2 samples

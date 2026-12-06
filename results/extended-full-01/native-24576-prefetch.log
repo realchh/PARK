@@ -1,0 +1,32 @@
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.82it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.87it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.99it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.42it/s]
+prefix=24576 batch=0 tier=disk lead=0x: 10 samples
+prefix=24576 batch=0 tier=cpu lead=0x: 10 samples
+prefix=24576 batch=0 tier=cpu lead=0.5x: 10 samples
+prefix=24576 batch=0 tier=disk lead=0.5x: 10 samples
+prefix=24576 batch=0 tier=disk lead=1x: 10 samples
+prefix=24576 batch=0 tier=cpu lead=2x: 10 samples
+prefix=24576 batch=0 tier=cpu lead=1x: 10 samples
+prefix=24576 batch=0 tier=disk lead=2x: 10 samples
+prefix=24576 batch=1 tier=disk lead=0x: 10 samples
+prefix=24576 batch=1 tier=disk lead=2x: 10 samples
+prefix=24576 batch=1 tier=cpu lead=1x: 10 samples
+prefix=24576 batch=1 tier=cpu lead=0x: 10 samples
+prefix=24576 batch=1 tier=disk lead=0.5x: 10 samples
+prefix=24576 batch=1 tier=disk lead=1x: 10 samples
+prefix=24576 batch=1 tier=cpu lead=0.5x: 10 samples
+prefix=24576 batch=1 tier=cpu lead=2x: 10 samples
+prefix=24576 batch=2 tier=disk lead=0x: 10 samples
+prefix=24576 batch=2 tier=cpu lead=2x: 10 samples
+prefix=24576 batch=2 tier=cpu lead=0.5x: 10 samples
+prefix=24576 batch=2 tier=cpu lead=0x: 10 samples
+prefix=24576 batch=2 tier=cpu lead=1x: 10 samples
+prefix=24576 batch=2 tier=disk lead=2x: 10 samples
+prefix=24576 batch=2 tier=disk lead=1x: 10 samples
+prefix=24576 batch=2 tier=disk lead=0.5x: 10 samples

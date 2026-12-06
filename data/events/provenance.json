@@ -1,0 +1,62 @@
+{
+  "source_ref": "origin/aima",
+  "source_commit": "df0579fd5d5a103a6983499591c27da87f29ea54",
+  "repository": "git@github.com:realchh/PARK.git",
+  "files": [
+    {
+      "path": "data/events/events_q0.5_best_shrink1.csv.zip",
+      "sha256": "f72ddf8499936d428a9356f614f397933babe274c7ed2e133bf7d0bada4175e0",
+      "bytes": 20559231
+    },
+    {
+      "path": "data/events/events_q0.5_best_shrink1_n200.csv",
+      "sha256": "13fb0d2815890eeb9ae8806af867b1d0b6b1cba712feb6164c1ae8ba3692c53f",
+      "bytes": 3060003
+    },
+    {
+      "path": "data/signal_settings.json",
+      "sha256": "c33db64b6850d5061acf4abcea0b3a317a872036172e8eafcc8fec9828b49914",
+      "bytes": 758
+    }
+  ],
+  "exporter_path": "scripts/export_events.py",
+  "exporter_git_blob": "d9544877965841148c01b22cb97cec2d3223ddcc",
+  "notes": [
+    "Full branch merge of Aima updates into naufal; no cherry-picking or selective replacement in this update.",
+    "Adds prefill_tokens and provider_cached_tokens; original full-archive columns and row order are unchanged.",
+    "Prefill is derived from round-order growth/shrink rules, not generally input minus provider_cached_tokens.",
+    "Source is TraceLab v0.0.2; presence hints are model-derived.",
+    "See docs/dataset.md and results/dataset-audit-aima-02/report-v2.json for validation and remaining ordering limitations."
+  ],
+  "history": [
+    {
+      "source_ref": "origin/aima",
+      "source_commit": "fbc031fa719d8b9b623b956d6d7dd055dabbfff0",
+      "repository": "git@github.com:realchh/PARK.git",
+      "files": [
+        {
+          "path": "data/events/events_q0.5_best_shrink1.csv.zip",
+          "sha256": "3ec0056ea7c0f1474047f2d7dc2daf840a3938c506ad56bace615cede2c17a8a",
+          "bytes": 17983669
+        },
+        {
+          "path": "data/events/events_q0.5_best_shrink1_n200.csv",
+          "sha256": "ed08d56c7e490e6ffb5cbd15ede9941b064ef592fea0be69047c228b6ebac431",
+          "bytes": 2797727
+        },
+        {
+          "path": "data/signal_settings.json",
+          "sha256": "c33db64b6850d5061acf4abcea0b3a317a872036172e8eafcc8fec9828b49914",
+          "bytes": 758
+        }
+      ],
+      "exporter_path": "scripts/export_events.py",
+      "exporter_git_blob": "f9457c4d84787228ccdb6b584a44628b9af3ab16",
+      "notes": [
+        "Selective file import; no branch checkout or merge.",
+        "Raw source is TraceLab v0.0.2; presence hints are synthesized/model-derived.",
+        "README on source branch says full archive is absent, but the committed archive is present."
+      ]
+    }
+  ]
+}

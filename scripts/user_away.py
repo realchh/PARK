@@ -27,7 +27,7 @@ from sklearn.mixture import GaussianMixture
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT = Path(__file__).resolve().parent.parent 
+ROOT = Path(__file__).resolve().parent.parent
 
 AFK_S = 180  # ActivityWatch aw-watcher-afk default
 STRICT_S = 3600

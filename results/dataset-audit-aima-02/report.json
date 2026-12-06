@@ -1,0 +1,75 @@
+{
+  "source": "data/events/events_q0.5_best_shrink1.csv.zip",
+  "sha256": "f72ddf8499936d428a9356f614f397933babe274c7ed2e133bf7d0bada4175e0",
+  "sessions": 8058,
+  "events": 1386496,
+  "event_counts": {
+    "request": 665453,
+    "agent_tool": 563380,
+    "awaiting": 81453,
+    "away": 16579,
+    "typing": 53453,
+    "closed": 6178
+  },
+  "time_span_s": 26218309.885,
+  "ordering_regressions": 0,
+  "cache_equals_input_plus_output_mismatches": 0,
+  "shrink_markers": 14077,
+  "post_round_cache_decreases": 14112,
+  "chronological_growth_mismatches": 74,
+  "shrink_target_vs_logical_prefix_differences": 14049,
+  "signals_before_first_request": 547,
+  "signal_truth_counts": {
+    "agent_tool:unspecified": 563380,
+    "awaiting:correct": 81453,
+    "away:correct": 14609,
+    "typing:correct": 53453,
+    "closed:unknown": 3643,
+    "away:false_alarm": 1970,
+    "closed:false_alarm": 1746,
+    "closed:correct": 789
+  },
+  "logical_prefix_tokens": {
+    "count": 665453,
+    "median": 130141,
+    "p95": 518943.8000000005,
+    "min": 0,
+    "max": 999778
+  },
+  "post_round_cache_tokens": {
+    "count": 665453,
+    "median": 132667,
+    "p95": 520320.0000000001,
+    "min": 0,
+    "max": 1006780
+  },
+  "append_tokens_including_output": {
+    "count": 665453,
+    "median": 705,
+    "p95": 11289.0,
+    "min": 0,
+    "max": 462845
+  },
+  "typing_to_next_request_s": {
+    "count": 53453,
+    "median": 32.75399999972433,
+    "p95": 239.36979999952015,
+    "min": 0.0,
+    "max": 1184761.0940000005
+  },
+  "typing_without_later_request": 0,
+  "logical_prefix_calibration_coverage": {
+    "zero_prefix_requests": 8330,
+    "nonzero_prefixes_1K_to_16K": 9493,
+    "nonzero_prefixes_below_1K": 27,
+    "prefixes_above_16K": 647603
+  },
+  "limitations": [
+    "Signals are generated/model-derived, not observed typing telemetry.",
+    "Token counts are from the source trace, not Qwen tokenizer IDs.",
+    "append_tokens includes output tokens: not equivalent to newly appended input tokens.",
+    "Logical cache size does not establish exact reusable-prefix identity.",
+    "shrinks_to and cache_tokens-append_tokens can differ; replay semantics require reconciliation.",
+    "Typing lead pairs each hint with the next same-session request, including spurious hints."
+  ]
+}

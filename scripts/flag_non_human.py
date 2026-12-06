@@ -3,15 +3,15 @@
   nonpositive  pause_s <= 0: the user's message arrived before the agent's round ended
                (typed while the agent was working), so the server never waited.
   instant      too fast for a human, with a threshold per pause kind:
-               message  < 2 s. 
-               question < 0.5 s. 
+               message  < 2 s.
+               question < 0.5 s.
   automated    message pauses whose prompt length repeats >= 3 times in a session with either
                periodic timing (coefficient of variation < 0.5) or >= 20% of them inside
-               260-290 s, 
+               260-290 s,
 
   is_human = not any flag (session_end rows have no length and are never flagged).
 
-Input:  data/pauses.parquet            
+Input:  data/pauses.parquet
 Output: data/pauses_flagged.parquet
         figures/non_human_pause_hist.png   before/after evidence
 """

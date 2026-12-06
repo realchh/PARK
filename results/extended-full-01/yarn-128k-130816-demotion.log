@@ -1,0 +1,121 @@
+Worker 1/15: prefix=130816, copy_reused, replicate=3
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.89it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.91it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.03it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.92it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.47it/s]
+Worker 2/15: prefix=130816, allocate_copy, replicate=3
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.64it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.81it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.98it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.86it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.37it/s]
+Worker 3/15: prefix=130816, copy_reused, replicate=2
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.90it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.89it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.01it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.93it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.47it/s]
+Worker 4/15: prefix=130816, copy_reused, replicate=1
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.83it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.88it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.99it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.88it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.43it/s]
+Worker 5/15: prefix=130816, allocate_copy, replicate=4
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.85it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.89it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.01it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.90it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.45it/s]
+Worker 6/15: prefix=130816, allocate_copy, replicate=2
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.93it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.92it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.02it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.91it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.47it/s]
+Worker 7/15: prefix=130816, copy_reused, replicate=0
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.90it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.90it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.01it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.90it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.46it/s]
+Worker 8/15: prefix=130816, allocate, replicate=2
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.62it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.77it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.93it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.80it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.33it/s]
+Worker 9/15: prefix=130816, copy_reused, replicate=4
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.86it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.89it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.01it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.90it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.45it/s]
+Worker 10/15: prefix=130816, allocate, replicate=3
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.94it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.92it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.02it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.92it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.48it/s]
+Worker 11/15: prefix=130816, allocate, replicate=4
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.88it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.91it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.03it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.91it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.47it/s]
+Worker 12/15: prefix=130816, allocate_copy, replicate=1
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.88it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.88it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.02it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.90it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.46it/s]
+Worker 13/15: prefix=130816, allocate, replicate=0
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.81it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.84it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  1.96it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.84it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.40it/s]
+Worker 14/15: prefix=130816, allocate, replicate=1
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.87it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.90it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.01it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.91it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.46it/s]
+Worker 15/15: prefix=130816, allocate_copy, replicate=0
+
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]
+Loading checkpoint shards:  25%|██▌       | 1/4 [00:00<00:01,  1.83it/s]
+Loading checkpoint shards:  50%|█████     | 2/4 [00:01<00:01,  1.91it/s]
+Loading checkpoint shards:  75%|███████▌  | 3/4 [00:01<00:00,  2.05it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.95it/s]
+Loading checkpoint shards: 100%|██████████| 4/4 [00:01<00:00,  2.48it/s]
+Completed: results/extended-full-01/yarn-128k-130816-demotion/summary.csv

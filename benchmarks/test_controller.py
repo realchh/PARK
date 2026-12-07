@@ -1,0 +1,320 @@
+"""Controller safety and race checks; no model/torch/vLLM required."""
+from dataclasses import replace
+import math
+import unittest
+
+from park import ActionResult, CacheEntry, Controller, EngineSnapshot, HeuristicConfig, ParkHeuristic, SessionEvent
+from park.fake_backend import FakeBackend, ManualClock
+
+
+class Costs:
+    def get(self, name, tokens):
+        if not 0 <= tokens <= 1000:
+            raise ValueError('No extrapolation.')
+        return tokens * {'cpu': .1, 'disk': .5}[name]
+
+
+def cache(sid='a', tier='cpu', version=0, evictable=True):
+    return CacheEntry(sid, version, f'{sid}-{version}', 100, 100, frozenset({tier}), evictable)
+
+
+class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = ManualClock()
+        self.controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock,
+                                     action_timeout_s=10)
+
+    def event(self, kind, sid='a', sequence=1, version=0, stream='activity'):
+        return SessionEvent(sid, version, sequence, self.clock(), kind, stream,
+                            'request-1' if kind in ('request_started', 'request_finished') else None)
+
+    def test_extracted_heuristic_matches_original_equations(self):
+        h = ParkHeuristic()
+        for state, p in [('typing', .9), ('away', .03), ('awaiting', .28), ('agent_tool', .7), ('idle', .13)]:
+            expected = p * math.exp(-10 / 180)
+            self.assertEqual(h.probability(state, 20, 30), expected)
+            self.assertEqual(h.should_prefetch(state, 20, 30, 100, 5),
+                             expected * 100 > .18 * 100 + .0005 * 5 * 30)
+            self.assertEqual(h.should_demote(state, 20, 30, 100, 5),
+                             state == 'away' or expected * 100 < .0005 * 5 * 30)
+
+    def test_issue_and_accept_do_not_imply_prefetch_completed(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(b.snapshot())
+        actions = self.controller.handle(self.event('typing'))
+        self.assertEqual(len(actions), 1)
+        action = actions[0]
+        self.assertEqual(action.kind, 'prefetch')
+        self.assertEqual(b.snapshot().caches[0].tiers, {'cpu'})
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        result, snapshot = b.accept(action)
+        self.controller.complete(result, snapshot)
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)  # Not double-charged.
+        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu'})
+        result, snapshot = b.finish(action.action_id)
+        self.assertEqual(self.controller.complete(result, snapshot), [])
+        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu', 'gpu'})
+        self.assertEqual(self.controller.pending_actions, ())
+
+    def test_duplicate_out_of_order_and_future_signals(self):
+        self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
+        e = self.event('typing', sequence=2)
+        self.controller.handle(e)
+        self.assertEqual(self.controller.handle(e), [])
+        self.assertEqual(self.controller.handle(self.event('away', sequence=1)), [])
+        self.assertEqual(self.controller.session_state('a')['activity'], 'typing')
+        with self.assertRaises(ValueError):
+            self.controller.handle(replace(e, sequence=3, timestamp=10))
+        self.assertEqual(len(self.controller.pending_actions), 1)
+
+    def test_lifecycle_does_not_erase_activity_and_active_cache_is_protected(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache(tier='gpu')])
+        self.controller.observe(b.snapshot())
+        self.controller.handle(self.event('typing'))
+        self.controller.handle(self.event('request_started', stream='engine'))
+        self.assertEqual(self.controller.handle(self.event('away', sequence=2)), [])
+        self.assertEqual(self.controller.session_state('a')['lifecycle'], 'request_started')
+        self.assertEqual(self.controller.session_state('a')['activity'], 'away')
+        self.assertEqual(self.controller.pressure('gpu', 100), [])
+        self.assertEqual(self.controller.handle(self.event('closed', sequence=2, stream='engine')), [])
+        actions = self.controller.handle(self.event('request_finished', sequence=3, stream='engine'))
+        self.assertEqual(actions[0].kind, 'demote' if actions[0].reason == 'gpu_pressure' else 'release')
+
+    def test_pressure_waits_for_victim_completion_before_prefetch(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=200,
+                        caches=[cache(), cache('victim', 'gpu')])
+        self.controller.observe(b.snapshot())
+        action, = self.controller.handle(self.event('typing'))
+        self.assertEqual((action.kind, action.session_id), ('demote', 'victim'))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        result, snap = b.accept(action)
+        self.controller.complete(result, snap)
+        result, snap = b.finish(action.action_id)
+        prefetch, = self.controller.complete(result, snap)
+        self.assertEqual((prefetch.kind, prefetch.session_id), ('prefetch', 'a'))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+
+    def test_cancellation_does_not_refund_until_backend_confirms(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(b.snapshot())
+        prefetch, = self.controller.handle(self.event('typing'))
+        result, snap = b.accept(prefetch)
+        self.controller.complete(result, snap)
+        cancel, = self.controller.handle(self.event('away', sequence=2))
+        self.assertEqual(cancel.cancels_action_id, prefetch.action_id)
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        result, snap = b.accept(cancel)
+        self.controller.complete(result, snap)
+        result, snap = b.finish(cancel.action_id)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.available_bytes('gpu'), 100)
+        self.assertEqual(self.controller.complete(ActionResult(prefetch.action_id, 'completed'), snap), [])
+
+    def test_reset_and_old_completion_cannot_resurrect_new_context(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(b.snapshot())
+        prefetch, = self.controller.handle(self.event('typing'))
+        result, snap = b.accept(prefetch)
+        self.controller.complete(result, snap)
+        cancel, = self.controller.handle(self.event('reset', sequence=0, version=1))
+        # Original transfer wins the race. It is still explicitly the old context.
+        result, snap = b.finish(prefetch.action_id)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.session_state('a')['context_version'], 1)
+        self.assertTrue(all(c.context_version == 0 for c in self.controller.snapshot.caches))
+        result, snap = b.accept(cancel)
+        self.controller.complete(result, snap)
+        result, snap = b.finish(cancel.action_id)
+        release, = self.controller.complete(result, snap)
+        self.assertEqual((release.kind, release.context_version), ('release', 0))
+        self.assertEqual(self.controller.handle(self.event('typing', sequence=9, version=0)), [])
+
+    def test_engine_ref_protection_and_failed_demote_keep_source(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache(tier='gpu')])
+        self.controller.observe(b.snapshot())
+        action, = self.controller.handle(self.event('away'))
+        result, snap = b.accept(action)
+        self.controller.complete(result, snap)
+        b.caches['a', 0] = replace(b.caches['a', 0], evictable=False)
+        b.revision += 1
+        result, snap = b.finish(action.action_id)
+        self.assertEqual(result.status, 'rejected')
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'gpu'})
+
+    def test_timeout_requests_cancel_but_keeps_destination_reservation(self):
+        self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
+        transfer, = self.controller.handle(self.event('typing'))
+        self.clock.advance(11)
+        cancel, = self.controller.tick()
+        self.assertEqual(cancel.kind, 'cancel')
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        self.assertIn(transfer, self.controller.pending_actions)
+
+    def test_idle_timer_emits_retain_and_explicit_release_fallback(self):
+        self.controller.observe(EngineSnapshot(0, 0, 0, 0, (cache(tier='gpu'),)))
+        self.clock.advance(8)
+        action, = self.controller.tick()
+        self.assertEqual(action.kind, 'retain')
+        self.assertEqual(action.lease_until, 38)
+        self.controller.complete(ActionResult(action.action_id, 'completed'), self.controller.snapshot)
+        action, = self.controller.handle(self.event('away'))
+        self.assertEqual(action.kind, 'release')
+
+    def test_stale_snapshot_and_inconsistent_completion_cannot_free_reservation(self):
+        self.controller.observe(EngineSnapshot(2, 100, 100, 0, (cache(),)))
+        action, = self.controller.handle(self.event('typing'))
+        self.assertEqual(self.controller.observe(EngineSnapshot(1, 100, 100, 0, (cache(),))), [])
+        self.assertEqual(self.controller.complete(ActionResult(action.action_id, 'completed'),
+                                                 EngineSnapshot(1, 100, 100, 0, (cache(),))), [])
+        with self.assertRaises(ValueError):
+            self.controller.complete(ActionResult(action.action_id, 'completed'), self.controller.snapshot)
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        self.assertIn(action, self.controller.pending_actions)
+
+    def test_input_validation_and_no_future_oracle_fields(self):
+        with self.assertRaises(TypeError):
+            SessionEvent('a', 0, 1, 0, 'typing', signal_truth='correct')
+        for kwargs in [dict(sequence=-1), dict(timestamp=float('nan')), dict(kind='future_request')]:
+            values = dict(session_id='a', context_version=0, sequence=1, timestamp=0, kind='typing')
+            values.update(kwargs)
+            with self.assertRaises(ValueError):
+                SessionEvent(**values)
+        with self.assertRaises(ValueError):
+            HeuristicConfig(typing_probability=1.1)
+
+    def test_overlapping_requests_and_reset_keep_old_request_protected(self):
+        self.controller.observe(EngineSnapshot(0, 0, 100, 0, (cache(tier='gpu'),)))
+        self.controller.handle(self.event('request_started', stream='engine'))
+        self.controller.handle(replace(self.event('request_started', sequence=2, stream='engine'),
+                                       request_id='request-2'))
+        self.controller.handle(self.event('request_finished', sequence=3, stream='engine'))
+        self.assertTrue(self.controller.session_state('a')['active'])
+        self.assertEqual(self.controller.handle(self.event('reset', version=1, sequence=0)), [])
+        self.assertEqual(self.controller.pressure('gpu', 100), [])
+        actions = self.controller.handle(replace(self.event('request_finished', sequence=4, stream='engine'),
+                                                request_id='request-2'))
+        self.assertEqual(len(actions), 1)
+        self.assertEqual((actions[0].kind, actions[0].context_version), ('release', 0))
+        self.assertEqual(self.controller.session_state('a')['context_version'], 1)
+
+    def test_rejected_action_is_not_retried_on_each_tick(self):
+        snapshot = EngineSnapshot(0, 100, 100, 0, (cache(),))
+        self.controller.observe(snapshot)
+        action, = self.controller.handle(self.event('typing'))
+        self.assertEqual(self.controller.complete(ActionResult(action.action_id, 'rejected'), snapshot), [])
+        self.assertEqual(self.controller.tick(), [])
+        self.assertEqual(self.controller.available_bytes('gpu'), 100)
+
+    def test_costs_and_engine_configuration_are_checked_before_mutating_snapshot(self):
+        with self.assertRaisesRegex(ValueError, 'identity mismatch'):
+            self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),), calibration_id='yarn'))
+        self.assertIsNone(self.controller.snapshot)
+        with self.assertRaisesRegex(ValueError, 'extrapolation'):
+            self.controller.observe(EngineSnapshot(0, 100, 100, 0, (replace(cache(), tokens=1001),)))
+        self.assertIsNone(self.controller.snapshot)
+        self.assertEqual(self.controller.pending_actions, ())
+
+    def test_ssd_pressure_releases_only_ssd_claim_not_gpu_copy(self):
+        c = replace(cache(), tiers=frozenset({'gpu', 'ssd'}))
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=0, ssd_bytes=100, caches=[c])
+        self.controller.observe(b.snapshot())
+        action, = self.controller.pressure('ssd', 100)
+        self.assertEqual((action.kind, action.source), ('release', 'ssd'))
+        result, snap = b.accept(action)
+        self.controller.complete(result, snap)
+        result, snap = b.finish(action.action_id)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'gpu'})
+
+    def test_controller_restarts_use_distinct_action_namespaces(self):
+        other = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock)
+        snap = EngineSnapshot(0, 100, 100, 0, (cache(),))
+        self.controller.observe(snap)
+        other.observe(snap)
+        a, = self.controller.handle(self.event('typing'))
+        b, = other.handle(self.event('typing'))
+        self.assertNotEqual(a.action_id, b.action_id)
+
+    def test_shared_cache_release_does_not_invent_freed_physical_capacity(self):
+        # Two session claims share physical blocks. Engine free bytes stay zero
+        # when just the first claim is released.
+        a, b = cache(tier='gpu'), cache('b', 'gpu')
+        self.controller.observe(EngineSnapshot(0, 0, 0, 0, (a, b)))
+        first, = self.controller.pressure('gpu', 100)
+        self.assertEqual(first.session_id, 'a')
+        second, = self.controller.complete(ActionResult(first.action_id, 'completed'),
+                                          EngineSnapshot(1, 0, 0, 0, (b,)))
+        self.assertEqual(second.session_id, 'b')
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+
+    def test_late_engine_start_still_protects_request_after_newer_lifecycle_hint(self):
+        self.controller.observe(EngineSnapshot(0, 0, 100, 0, (cache(tier='gpu'),)))
+        self.clock.advance(5)
+        self.controller.handle(self.event('awaiting', stream='agent'))
+        event = replace(self.event('request_started', stream='engine'), timestamp=4)
+        self.controller.handle(event)
+        self.assertTrue(self.controller.session_state('a')['active'])
+        self.assertEqual(self.controller.pressure('gpu', 100), [])
+        self.assertEqual(self.controller.session_state('a')['lifecycle'], 'awaiting')
+
+    def test_core_import_has_no_ml_dependency(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        subprocess.run([sys.executable, '-c',
+                        "import park, sys; assert 'torch' not in sys.modules; assert 'vllm' not in sys.modules"],
+                       cwd=Path(__file__).resolve().parents[1], check=True)
+
+    def test_foreground_capacity_is_not_reused_by_background_prefetch_until_cleared(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=200, caches=[cache(), cache('v', 'gpu')])
+        self.controller.observe(b.snapshot())
+        demote, = self.controller.pressure('gpu', 100)
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+        result, snap = b.accept(demote)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.observe(snap), [])
+        result, snap = b.finish(demote.action_id)
+        self.assertEqual(self.controller.complete(result, snap), [])
+        prefetch, = self.controller.pressure('gpu', 0)
+        self.assertEqual((prefetch.kind, prefetch.session_id), ('prefetch', 'a'))
+
+    def test_pressure_does_not_evict_extra_victims_while_first_move_is_pending(self):
+        b = FakeBackend(gpu_bytes=200, cpu_bytes=200, caches=[cache('a', 'gpu'), cache('b', 'gpu')])
+        self.controller.observe(b.snapshot())
+        demote, = self.controller.pressure('gpu', 100)
+        result, snap = b.accept(demote)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.observe(snap), [])
+        self.assertEqual(len(self.controller.pending_actions), 1)
+
+    def test_oversized_prefetch_does_not_evict_useful_gpu_residents(self):
+        victim = replace(cache('v', 'gpu'), tokens=50, size_bytes=50)
+        b = FakeBackend(gpu_bytes=50, cpu_bytes=100, caches=[cache(), victim])
+        self.controller.observe(b.snapshot())
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+        self.assertEqual(self.controller.pending_actions, ())
+        self.assertEqual(self.controller.stats['oversize_capacity_requests'], 1)
+        with self.assertRaises(ValueError):
+            self.controller.pressure('gpu', 100)
+
+    def test_cache_key_extent_cannot_change_silently(self):
+        self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
+        with self.assertRaisesRegex(ValueError, 'immutable cache_key'):
+            self.controller.observe(EngineSnapshot(1, 100, 100, 0, (replace(cache(), tokens=50),)))
+        self.assertEqual(self.controller.snapshot.revision, 0)
+
+    def test_admission_snapshot_and_pressure_clear_are_atomic_for_prefetch(self):
+        b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(b.snapshot())
+        self.controller.pressure('gpu', 100)
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+        b.caches['demand', 0] = cache('demand', 'gpu', evictable=False)
+        b.revision += 1
+        self.assertEqual(self.controller.pressure('gpu', 0, snapshot=b.snapshot()), [])
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        self.assertEqual(self.controller.pending_actions, ())
+
+
+if __name__ == '__main__':
+    unittest.main()

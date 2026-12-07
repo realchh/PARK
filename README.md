@@ -9,7 +9,7 @@ and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
 ## Current status
 
-Last reviewed: **2026-12-05**.
+Last reviewed: **2026-12-07**.
 
 | Workstream | State | Evidence / next gap |
 |---|---|---|
@@ -18,7 +18,9 @@ Last reviewed: **2026-12-05**.
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
 | Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters; round-order and provider-specific semantics still need reconciliation |
 | Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
-| Shared policy controller and vLLM integration | Planned | No trace-to-vLLM workload driver, signal-ingestion service, or PARK engine adapter implemented yet |
+| Event emitter and request generator | Available on upstream main | Aima's implementation inspected; branch integration awaits approval |
+| Shared policy/controller | CPU-tested prototype implemented | Shared replay heuristic, explicit action/result protocol, emitter translation, and loopback receiver |
+| Real vLLM cache execution | Planned | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
 
 **What the results establish:** measured cache-operation costs and successful
 cache/recompute consistency checks on the characterized system. The existing
@@ -34,6 +36,7 @@ have not yet been demonstrated.
 | [Dataset walkthrough](notebooks/view_dataset.ipynb) | Aima's pause/signal pipeline and a session example |
 | [Raw-data walkthrough](notebooks/view_raw_data.ipynb) | TraceLab tables and source fields |
 | [Benchmark and dataset guide](docs/benchmarking.md) | Detailed setup, individual harness commands, generation pipeline, monitoring, and resume instructions |
+| [Controller contract](docs/controller.md) | Emitter/adapter API, acknowledgement and reservation rules, CPU demo, and prototype limitations |
 | [Extended comparison figure](results/extended-full-01/characterization-summary.png) | Presentation-ready plot of measured first-token times |
 
 ## Completed characterization
@@ -186,8 +189,8 @@ No further broad characterization rerun is required before these steps.
 | 1 | Native and YaRN calibration-profile builder; profile selection in replay | Validate source metadata/hashes, keep contexts separate, expose interpolation limits, reject unsupported sizes |
 | Parallel | Reconcile source token semantics and round ordering | Updated columns/provenance are merged; preserve round_index and resolve the remaining chronological discrepancies |
 | 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
-| 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
-| 4 | Trace-to-vLLM request generator and event emitter | Session-consistent synthetic prefixes, explicit resets, target/actual lengths, timed activity/lifecycle events |
+| 3 | Integrate the controller with emitter and engine feedback | Shared heuristic and receiver are implemented; agree on context versions and connect real snapshots/results |
+| 4 | Integrate Aima's upstream generator and emitter | Implementation is on main; verify the shared run clock, context/reset metadata, and target/actual lengths |
 | 5 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
 
 The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of
@@ -205,11 +208,29 @@ append new input, track actual generated output, and handle compaction/reset
 explicitly. Dataset events stand in for editor/runtime signals during replay;
 a deployed prototype needs real activity and lifecycle instrumentation.
 
-The proposed PARK controller receives these events alongside cache-residency and
-transfer-completion feedback. A vLLM adapter must map sessions/context versions
-to actual prefix blocks and implement retention, demotion, restoration, and
-background prefetch while respecting active/shared references. These components
-are planned; the current replay is not a vLLM adapter.
+The [controller](park/controller.py) now accepts activity/lifecycle events and
+authoritative engine snapshots. It proposes retain, demote, prefetch, cancel,
+and release actions. Destination reservations persist until confirmed feedback;
+requests, shared references, stale results, and context resets are tested. The
+legacy replay uses its [shared heuristic](park/policy.py), preserving existing
+metrics and action logs; it does not yet execute through the full asynchronous
+controller state machine.
+
+```bash
+python3 -m park.demo
+python3 -m unittest discover -s benchmarks -p 'test_controller*.py'
+python3 -m park.receiver --run-id park-smoke-01 --calibration-root results
+```
+
+The receiver accepts Aima's current envelope at `127.0.0.1:8765/events`. It
+creates no cache and executes no tensor transfers: Arsh's adapter must report
+actual cache state, claim/refcount safety, and request/action completion. The
+receiver currently uses legacy native 1K–16K calibration; extended native/YaRN
+profile selection is still next work. See the [contract and integration notes](docs/controller.md).
+
+Ownership: Naufal/controller, Aima/emitter and request generator, Arsh/vLLM
+adapter. Aima's code was checked read-only at upstream main commit `debd230`;
+it has not been merged into this policy branch pending explicit approval.
 
 ## Running and reproducing experiments
 

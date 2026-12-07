@@ -25,6 +25,10 @@ from audit_events import event_rows, integer
 from characterize import quantile
 from characterize_demotion import save_csv, save_json
 
+# Support direct script execution from outside the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from park.policy import HeuristicConfig, ParkHeuristic
+
 
 @dataclass(frozen=True)
 class Event:
@@ -224,6 +228,8 @@ class Cache:
 class Replay:
     def __init__(self, costs, config, policy):
         self.costs, self.cfg, self.policy = costs, config, policy
+        self.heuristic = ParkHeuristic(HeuristicConfig(holding_price=config.holding_price,
+                                                      horizon_s=config.horizon_s, idle_s=config.idle_s))
         self.cache = {}
         self.now = 0.
         self.area = Counter()
@@ -259,8 +265,7 @@ class Replay:
         heapq.heappush(self.queue,(t,self.sequence,action,c.sid,marker))
 
     def probability(self, c):
-        p = {'typing':.9,'away':.03,'awaiting':.28,'agent_tool':.7,'idle':.13}.get(c.state,.13)
-        return p*math.exp(-max(0.,self.now-c.signal_at)/180.)
+        return self.heuristic.probability(c.state, c.signal_at, self.now)
 
     def consume_prefetch(self, c, used=False):
         if c.prefetched:
@@ -348,8 +353,7 @@ class Replay:
         if c.tier not in ['cpu','ssd'] or c.pending is not None or not c.tokens:
             return
         cost = self.costs.get('cpu' if c.tier=='cpu' else 'disk',c.tokens)
-        hold = self.cfg.holding_price*self.size(c)*self.cfg.horizon_s
-        if self.probability(c)*cost <= .18*cost+hold:
+        if not self.heuristic.should_prefetch(c.state, c.signal_at, self.now, cost, self.size(c)):
             return
         self.gpu_room(self.size(c),c.sid)
         # Making room can evict this source from CPU/SSD indirectly: recheck.
@@ -381,9 +385,8 @@ class Replay:
         elif kind=='ttl' and marker==c.generation and c.tier=='gpu':
             self.demote(c,'ttl')
         elif kind=='maintenance' and marker==c.maintenance and c.tier=='gpu':
-            benefit = self.probability(c)*self.costs.get('cpu',c.tokens)
-            hold = self.cfg.holding_price*self.size(c)*self.cfg.horizon_s
-            if c.state=='away' or benefit < hold:
+            if self.heuristic.should_demote(c.state, c.signal_at, self.now,
+                                            self.costs.get('cpu',c.tokens), self.size(c)):
                 self.demote(c,'low_expected_reuse')
             else:
                 self.maintenance(c)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Single-session KV characterization; no serving engine or simulated measurements.
 
-Run --dry-run without ML dependencies. See notebook/PARK_characterization_plan.ipynb.
+Run --dry-run without ML dependencies. See notebooks/PARK_characterization_plan.ipynb.
 The supported model family is Qwen2 (including Qwen2.5-Coder), Transformers 4.51.3.
 """
 from __future__ import annotations

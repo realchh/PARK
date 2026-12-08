@@ -3,7 +3,7 @@
 Detailed protocols, environment setup, and commands for PARK's existing harnesses.
 For current status and next work, start with the [project README](../README.md).
 For the chronological experiment record, use the
-[characterization notebook](../notebook/PARK_characterization_plan.ipynb).
+[characterization notebook](../notebooks/PARK_characterization_plan.ipynb).
 
 **Recorded state, 2026-12-05:** extended repeated characterization is complete;
 the checked-in logical replay still uses the original 1K–16K costs. Commands
@@ -334,7 +334,7 @@ for CPU prefetch and 9.234 seconds for disk prefetch. Advance warning hides
 restoration latency but consumes GPU capacity; these isolated tests do not
 establish behavior under concurrent load.
 
-The [results notebook](../notebook/PARK_characterization_plan.ipynb) contains the
+The [results notebook](../notebooks/PARK_characterization_plan.ipynb) contains the
 full native/YaRN comparison, validation counts, interpretation, and a reproducible
 analysis cell generating [inference summaries](../results/extended-full-01/inference_summary.csv),
 [prefetch summaries](../results/extended-full-01/prefetch_summary.csv), and a

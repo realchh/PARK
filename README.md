@@ -31,8 +31,8 @@ have not yet been demonstrated.
 
 | Resource | Purpose |
 |---|---|
-| [Characterization notebook](notebook/PARK_characterization_plan.ipynb) | Protocols, experiment history, measured results, limitations, and reproducible analysis |
-| [Cost and policy playground](notebook/PARK_cost_policy_playground.ipynb) | Cost model, synthetic workload, signal ablation, and memory-pressure experiments; example costs are illustrative |
+| [Characterization notebook](notebooks/PARK_characterization_plan.ipynb) | Protocols, experiment history, measured results, limitations, and reproducible analysis |
+| [Cost and policy playground](notebooks/PARK_cost_policy_playground.ipynb) | Cost model, synthetic workload, signal ablation, and memory-pressure experiments; example costs are illustrative |
 | [Dataset walkthrough](notebooks/view_dataset.ipynb) | Aima's pause/signal pipeline and a session example |
 | [Raw-data walkthrough](notebooks/view_raw_data.ipynb) | TraceLab tables and source fields |
 | [Benchmark and dataset guide](docs/benchmarking.md) | Detailed setup, individual harness commands, generation pipeline, monitoring, and resume instructions |

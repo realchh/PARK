@@ -86,8 +86,8 @@ decision equations. Numeric correctness and engine capacity remain adapter dutie
 ## Aima: signals and clocks
 
 The adapter was checked against emitter source from upstream main commit
-`debd230dd78d6e8941858e1f4cb0d02d480d03e7`, using its actual `message`/`emit`
-functions read without merging that branch. The existing envelope is accepted:
+`debd230dd78d6e8941858e1f4cb0d02d480d03e7`, now merged into `policy`.
+The existing envelope is accepted:
 
 ```json
 {
@@ -260,6 +260,5 @@ inject an appropriately validated profile before using larger engine caches.
 Signal-only runs provide no inference or serving-performance evidence.
 
 Next agree on context-version propagation, connect Arsh's real snapshots/results,
-and test a small GPU↔CPU run before SSD or long-context concurrency. Aima's main
-also adds round indices and updated data; their branch integration is independent
-of this controller interface and remains subject to the requested merge approval.
+and test a small GPU↔CPU run before SSD or long-context concurrency. The merged
+dataset includes round indices for the request generator.

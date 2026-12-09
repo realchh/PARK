@@ -5,13 +5,13 @@
   "files": [
     {
       "path": "data/events/events_q0.5_best_shrink1.csv.zip",
-      "sha256": "f72ddf8499936d428a9356f614f397933babe274c7ed2e133bf7d0bada4175e0",
-      "bytes": 20559231
+      "sha256": "13c13bcc525eae1a0550cb7bb24ad0c8b3f70e00eda0f9386fa24fa0b3165686",
+      "bytes": 21771709
     },
     {
       "path": "data/events/events_q0.5_best_shrink1_n200.csv",
-      "sha256": "13fb0d2815890eeb9ae8806af867b1d0b6b1cba712feb6164c1ae8ba3692c53f",
-      "bytes": 3060003
+      "sha256": "d59413a05f03dd47eb984de984d75a1a497e6f5e767fa6dc2c8ae17a0c6843f0",
+      "bytes": 3166302
     },
     {
       "path": "data/signal_settings.json",
@@ -20,8 +20,9 @@
     }
   ],
   "exporter_path": "scripts/export_events.py",
-  "exporter_git_blob": "d9544877965841148c01b22cb97cec2d3223ddcc",
+  "exporter_git_blob": "f6beef2afe76a0225f53da098cecc7ca7e08be3e",
   "notes": [
+    "Adds round_index (request rows); all other columns, values and row order unchanged.",
     "Full branch merge of Aima updates into naufal; no cherry-picking or selective replacement in this update.",
     "Adds prefill_tokens and provider_cached_tokens; original full-archive columns and row order are unchanged.",
     "Prefill is derived from round-order growth/shrink rules, not generally input minus provider_cached_tokens.",

@@ -208,6 +208,7 @@ class Config:
     horizon_s: float = 30
     idle_s: float = 8
     closed_shared: bool = True
+    typing_expiry_s: float | None = None
 
 
 @dataclass
@@ -223,6 +224,7 @@ class Cache:
     generation: int = 0
     maintenance: int = 0
     prefetched: bool = False
+    typing_generation: int = 0
 
 
 class Replay:
@@ -239,6 +241,7 @@ class Replay:
         self.queue = []
         self.sequence = 0
         self.protected = None
+        self.prefetch_gpu_mib_seconds = 0.
         self.requests, self.actions = [], []
 
     def size(self, c):
@@ -255,6 +258,8 @@ class Replay:
             used = self.usage(tier)
             self.area[tier] += used*(t-self.now)
             self.peak[tier] = max(self.peak[tier],used)
+        self.prefetch_gpu_mib_seconds += sum(self.size(c) for c in self.cache.values()
+                                             if c.prefetched) * (t-self.now)
         self.now = t
 
     def log(self, action, c, reason=''):
@@ -270,14 +275,27 @@ class Replay:
     def consume_prefetch(self, c, used=False):
         if c.prefetched:
             self.counts['prefetch_used' if used else 'prefetch_wasted'] += 1
+            if not used:
+                key = 'cancelled_prefetch_payload_mib' if c.pending is not None else 'wasted_ready_prefetch_mib'
+                self.counts[key] += self.size(c)
             c.prefetched = False
 
     def cancel(self, c):
         if c.pending is not None:
+            self.consume_prefetch(c)
             c.pending = None
             c.version += 1
             self.counts['prefetch_cancelled'] += 1
-            self.consume_prefetch(c)
+
+    def withdraw_typing(self, c, reason):
+        c.typing_generation += 1
+        if c.state == 'typing':
+            c.state, c.signal_at = 'idle', self.now
+        if c.pending is not None:
+            self.cancel(c)
+            self.log('prefetch_cancel', c, reason)
+        elif c.prefetched and c.tier == 'gpu':
+            self.demote(c, reason)
 
     def move(self, c, target, reason):
         source = c.tier
@@ -384,6 +402,8 @@ class Replay:
             self.maintenance(c)
         elif kind=='ttl' and marker==c.generation and c.tier=='gpu':
             self.demote(c,'ttl')
+        elif kind == 'typing_expiry' and marker == c.typing_generation:
+            self.withdraw_typing(c, 'typing_expired')
         elif kind=='maintenance' and marker==c.maintenance and c.tier=='gpu':
             if self.heuristic.should_demote(c.state, c.signal_at, self.now,
                                             self.costs.get('cpu',c.tokens), self.size(c)):
@@ -393,6 +413,7 @@ class Replay:
 
     def request(self, e):
         c = self.cache.setdefault(e.sid,Cache(e.sid))
+        c.typing_generation += 1
         if e.invalidation:
             self.cancel(c)
             self.consume_prefetch(c)
@@ -440,20 +461,29 @@ class Replay:
             self.counts['signals_before_cache'] += 1
             return
         if e.kind=='closed' and self.cfg.closed_shared:
+            c.typing_generation += 1
             self.cancel(c)
             self.consume_prefetch(c)
             self.move(c,'deleted','shared_close_hint')
+        elif self.policy == 'park' and e.kind == 'typing_discarded':
+            self.withdraw_typing(c, 'typing_discarded')
         elif self.policy=='park' and e.kind in ['typing','away','awaiting','agent_tool']:
             c.state, c.signal_at = e.kind,self.now
             if e.kind=='typing':
                 self.prefetch(c)
+                if self.cfg.typing_expiry_s is not None:
+                    c.typing_generation += 1
+                    self.schedule(self.now + self.cfg.typing_expiry_s, 'typing_expiry', c, c.typing_generation)
             elif e.kind=='away' and c.tier=='gpu':
                 self.demote(c,'away_hint')
 
-    def run(self, events):
+    def run(self, events, *, observation_window=None):
         if not events:
             raise ValueError('Empty replay split.')
-        self.now = start = events[0].time
+        start, end = observation_window or (events[0].time, events[-1].time)
+        if start > events[0].time or end < events[-1].time:
+            raise ValueError('Observation window must contain all replay events.')
+        self.now = start
         for e in events:
             while self.queue and self.queue[0][0]<=e.time:
                 item = heapq.heappop(self.queue)
@@ -465,7 +495,13 @@ class Replay:
                 if self.usage(tier)>budget+1e-6:
                     raise RuntimeError(f'Capacity invariant failed: {tier}')
                 self.peak[tier] = max(self.peak[tier],self.usage(tier))
-        duration = max(events[-1].time-start,1e-9)
+        if end > self.now:
+            while self.queue and self.queue[0][0] <= end:
+                item = heapq.heappop(self.queue)
+                self.advance(item[0])
+                self.internal(item)
+            self.advance(end)
+        duration = max(end-start,1e-9)
         values = [r['extra_recovery_proxy_ms'] for r in self.requests]
         resumed = [r['extra_recovery_proxy_ms'] for r in self.requests if r['assumed_reusable_tokens']>0]
         self.metrics = {'policy':self.policy,'requests':len(values),'resumed_requests':len(resumed),

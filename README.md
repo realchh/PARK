@@ -181,6 +181,41 @@ demotion/write costs are tallied without blocking the trace clock. Above-range
 cost lookups fail rather than extrapolate. Full modelling details are in the
 [replay protocol](docs/benchmarking.md#dataset-aware-logical-replay-pilot).
 
+### Typing-hint stress test
+
+The [stress harness](benchmarks/stress_typing.py) varies typing hints on the same
+597 held-out requests. It drops half the true hints, adds delivery delays, and
+injects synthetic starts with no request for at least 60 seconds. The explicit
+discard scenario reports those injected starts as discarded after two seconds.
+Every comparison uses the same request timeline and cache budgets. TTL was tuned
+on the training split. PARK's cost function and probability inputs are unchanged.
+Only the simulator applies the optional hint expiry and discard behavior.
+
+Selected PARK results, with randomized scenarios averaged over five seeds:
+
+| Scenario | Expiry | Mean extra recovery (ms/request) | Wasted prefetches | Speculative GPU holding (GiB·s) |
+|---|---:|---:|---:|---:|
+| Original hints | Off | 1.16 | 13.0 | 574 |
+| Half the hints dropped | Off | 1.53 | 6.8 | 283 |
+| Hints delayed 30 s | Off | 1.44 | 10.0 | 347 |
+| Abandoned starts | Off | 1.11 | 20.6 | 1,697 |
+| Abandoned starts, discard reported | Off | 1.49 | 23.0 | 491 |
+| Abandoned starts | 30 s | 1.98 | 25.6 | 410 |
+
+An injected start can incidentally warm the cache for an unrelated later request.
+Discard and expiry reduce holding but can also force another restore later.
+The results are sensitive to that tradeoff and do not estimate real abandonment
+rates. Holding includes GPU reservations during prefetch and ready-but-unused
+residency. `wasted_ready_prefetch_mib` counts complete unused restores in the
+model. `cancelled_prefetch_payload_mib` records their in-flight counterparts'
+original payload sizes, since the simulator does not measure bytes sent on cancel.
+See the [full results](results/typing-stress-01/summary.csv) and
+[run metadata](results/typing-stress-01/metadata.json).
+
+```bash
+python3 benchmarks/stress_typing.py --output results/typing-stress-new
+```
+
 ## Event emitter and request generator
 
 A live experiment needs two inputs, and the dataset supplies both:

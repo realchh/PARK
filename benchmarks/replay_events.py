@@ -24,6 +24,7 @@ import sys
 from audit_events import event_rows, integer
 from characterize import quantile
 from characterize_demotion import save_csv, save_json
+from replay_calibration import PROFILES, extended_points
 
 # Support direct script execution from outside the repository root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -124,10 +125,36 @@ def prepare(path, max_tokens, max_sessions, seed, train_fraction):
 
 
 class Costs:
-    def __init__(self, root):
+    def __init__(self, root, profile='legacy'):
+        if profile not in PROFILES:
+            raise ValueError(f'Unknown calibration profile: {profile}')
+        self.profile = profile
         self.curves, self.sources = {}, {}
         self.calls = Counter()
         self.origin_interpolations = Counter()
+        if profile in ('legacy', 'native'):
+            base = self._load_legacy(root)
+        else:
+            base = None
+        if profile != 'legacy':
+            vertices, sources, base = extended_points(root, profile, base)
+            for name, values in vertices.items():
+                prior = dict(self.curves.get(name, [])[1:])
+                if prior.keys() & values.keys():
+                    raise ValueError(f'Duplicate measured calibration points: {name}')
+                self.add(name, {**prior, **values})
+            self.sources.update(sources)
+        self.model = base['arguments']['model']
+        self.revision = base['model_commit']
+        cfg = base['model_config']
+        if base['arguments']['dtype'] not in ['float16', 'bfloat16']:
+            raise ValueError('KV size model requires FP16/BF16 calibration.')
+        self.mib_per_token = (2 * cfg['num_hidden_layers'] * cfg['num_key_value_heads'] *
+                              (cfg['hidden_size']//cfg['num_attention_heads']) * 2 / 2**20)
+        self.max_tokens = min(points[-1][0] for points in self.curves.values())
+        self.first_measured_tokens = {name: points[1][0] for name, points in self.curves.items()}
+
+    def _load_legacy(self, root):
         metas = {}
         for name in ['cpu-gpu-01', 'disk-fadvise-01', 'demotion-01', 'prefetch-cpu-01', 'prefetch-disk-01']:
             p = root/name
@@ -138,21 +165,14 @@ class Costs:
             files = ['metadata.json', 'summary.csv']
             self.sources[name] = {f: hashlib.sha256((p/f).read_bytes()).hexdigest() for f in files}
         base = metas['cpu-gpu-01']
-        self.model = base['arguments']['model']
-        self.revision = base['model_commit']
         uuid = base['selected_gpu']['uuid']
         for name, meta in metas.items():
             other_uuid = (meta.get('selected_gpu') or meta.get('gpu'))['uuid']
             if other_uuid != uuid or meta['arguments'].get('dtype') != base['arguments']['dtype']:
                 raise ValueError(f'GPU/dtype calibration mismatch: {name}')
             revision = meta.get('model_commit', meta['arguments'].get('revision'))
-            if revision != self.revision:
+            if revision != base['model_commit']:
                 raise ValueError(f'Model revision mismatch: {name}')
-        cfg = base['model_config']
-        if base['arguments']['dtype'] not in ['float16','bfloat16']:
-            raise ValueError('KV size model requires FP16/BF16 calibration.')
-        self.mib_per_token = (2 * cfg['num_hidden_layers'] * cfg['num_key_value_heads'] *
-                              (cfg['hidden_size']//cfg['num_attention_heads']) * 2 / 2**20)
         with (root/'cpu-gpu-01'/'summary.csv').open() as f:
             rows = {(int(r['prefix_tokens']), r['mode']): r for r in csv.DictReader(f)}
         lengths = sorted(n for n, mode in rows if mode == 'gpu')
@@ -175,7 +195,7 @@ class Costs:
             if r['mode']=='disk':
                 writes[r['prefix_tokens']].append(r['disk_write_fsync_ms'])
         self.add('write', {n: statistics.median(v) for n,v in writes.items()})
-        self.max_tokens = min(points[-1][0] for points in self.curves.values())
+        return base
 
     def add(self, name, values):
         if not values or any(not math.isfinite(v) or v < 0 for v in values.values()):
@@ -532,9 +552,10 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--input',type=Path,default=Path('data/events/events_q0.5_best_shrink1.csv.zip'))
     p.add_argument('--calibration-root',type=Path,default=Path('results'))
+    p.add_argument('--profile', choices=PROFILES, default='legacy', help='Cost configuration for the replay.')
     p.add_argument('--output',type=Path,default=Path('results/replay-pilot-01'))
     p.add_argument('--reuse-assumption',choices=['size-upper-bound'])
-    p.add_argument('--max-tokens',type=int,default=16384)
+    p.add_argument('--max-tokens',type=int,help='Whole-session cache limit. Defaults to the selected profile maximum.')
     p.add_argument('--max-sessions',type=int,default=200,help='0 selects all eligible complete sessions.')
     p.add_argument('--seed',type=int,default=42)
     p.add_argument('--train-fraction',type=float,default=.3)
@@ -548,7 +569,7 @@ def arguments(argv=None):
     a = p.parse_args(argv)
     if not a.dry_run and a.reuse_assumption is None:
         p.error('Acknowledge the logical proxy explicitly with --reuse-assumption size-upper-bound.')
-    positive=[a.gpu_mib,a.max_tokens,*a.ttl_grid]
+    positive=[a.gpu_mib,*a.ttl_grid] + ([a.max_tokens] if a.max_tokens is not None else [])
     nonnegative=[a.cpu_mib,a.ssd_mib,a.holding_price,a.max_sessions]
     if any(not math.isfinite(x) or x<=0 for x in positive) or any(not math.isfinite(x) or x<0 for x in nonnegative):
         p.error('Invalid capacity/range/TTL/weight.')
@@ -560,14 +581,17 @@ def arguments(argv=None):
 def main(argv=None):
     a = arguments(argv)
     try:
-        costs = Costs(a.calibration_root)
+        costs = Costs(a.calibration_root, a.profile)
+        if a.max_tokens is None:
+            a.max_tokens = costs.max_tokens
         if a.max_tokens>costs.max_tokens:
             raise ValueError('Requested workload limit exceeds calibration range; extrapolation is not supported.')
         events,train,test,manifest = prepare(a.input,a.max_tokens,a.max_sessions,a.seed,a.train_fraction)
         if a.gpu_mib+1e-7<max(e.cache_tokens for e in events)*costs.mib_per_token:
             raise ValueError('GPU budget cannot hold the largest selected session; increase --gpu-mib.')
         if a.dry_run:
-            print(json.dumps({k:v for k,v in manifest.items() if not k.endswith('_sessions') or isinstance(v,int)},indent=2))
+            preview = {k:v for k,v in manifest.items() if not k.endswith('_sessions') or isinstance(v,int)}
+            print(json.dumps(dict(profile=costs.profile, first_measured_tokens=costs.first_measured_tokens, **preview),indent=2))
             print('No replay or output writes performed. Pass --reuse-assumption size-upper-bound to run.')
             return 0
         if a.output.exists():
@@ -576,7 +600,9 @@ def main(argv=None):
         metadata = {'status':'running','started_utc':datetime.now(timezone.utc).isoformat(),
                     'arguments':{k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()},
                     'harness_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    'calibration_loader_sha256':hashlib.sha256(Path(__file__).with_name('replay_calibration.py').read_bytes()).hexdigest(),
                     'calibration_sources':costs.sources,'model':costs.model,'model_revision':costs.revision,
+                    'calibration_profile':costs.profile,'first_measured_tokens':costs.first_measured_tokens,
                     'mib_per_token':costs.mib_per_token,
                     'limitations':['Logical size-based reuse upper bound; no verified token identity.',
                        'Shrink/input-drop/accounting anomalies conservatively invalidate all reuse.',
@@ -586,7 +612,7 @@ def main(argv=None):
                        'Demotion/write delays are recorded, not simulated as pending transfers or request stalls.',
                        'No compute queues, link contention, shared prefixes, or production block allocator.',
                        'Pooled pinned memory assumed; SSD write costs have only setup calibration samples.',
-                       'Piecewise-linear interpolation, with explicit zero-cost anchor below 1K; no upper extrapolation.',
+                       'Piecewise-linear interpolation, with a modeled zero-cost anchor below the first measured point.',
                        'Complete bounded-session selection is a biased pilot, not representative of the full dataset.',
                        'Close hints shared across policies unless globally disabled; PARK ablation omits other signals.',
                        'Pending prefetch has double residency; cancellation charges full nominal transfer volume.']}
@@ -626,8 +652,10 @@ def main(argv=None):
         metadata.update(status='complete',chosen_ttl_s=chosen,
                         tuning_objective='training total extra recovery ms + holding_price * GPU MiB-seconds',
                         calibration_lookup_calls=dict(costs.calls),
-                        below_1K_zero_anchor_interpolations=dict(costs.origin_interpolations),
+                        zero_anchor_interpolations=dict(costs.origin_interpolations),
                         finished_utc=datetime.now(timezone.utc).isoformat())
+        if costs.profile in ('legacy', 'native'):
+            metadata['below_1K_zero_anchor_interpolations'] = dict(costs.origin_interpolations)
         save_json(a.output/'metadata.json',metadata)
         print(json.dumps({'output':str(a.output),'chosen_ttl_s':chosen,'selected_requests':manifest['selected_requests'],
                           'evaluation_requests':results[0]['requests'],'summary':results},indent=2))

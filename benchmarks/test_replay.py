@@ -1,10 +1,12 @@
 import csv
+import json
 import tempfile
 from pathlib import Path
 import unittest
 
 from replay_events import Config, Costs, Event, Replay, prepare
-from stress_typing import Scenario, perturb
+from replay_calibration import extended_points
+from stress_typing import Scenario, measure, perturb
 
 
 class TinyCosts:
@@ -15,6 +17,44 @@ class TinyCosts:
 
 
 class ReplayTests(unittest.TestCase):
+    def test_stress_summary_distinguishes_ssd_restore_from_lost_prefix_recompute(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
+                  Event(2, 'request', 'a', 2, 100, 0, 100, 100),
+                  Event(3, 'closed', 'a', 3), Event(4, 'request', 'a', 4, 100, 0, 100, 100)]
+        result = measure(events, TinyCosts(), Config(gpu_mib=1, cpu_mib=0, ssd_mib=1),
+                         'park', (0, 4))
+        self.assertEqual(result['restore_ssd_requests'], 1)
+        self.assertEqual(result['recompute_lost_prefix_requests'], 1)
+        self.assertEqual(result['restore_ssd_total_ms'], 50)
+        self.assertEqual(result['recompute_lost_prefix_total_ms'], 100)
+        self.assertEqual(result['total_extra_recovery_ms'], 150)
+
+    def test_extended_profiles_keep_contexts_and_measured_bounds_separate(self):
+        root = Path(__file__).resolve().parents[1] / 'results'
+        legacy, native, yarn = (Costs(root, profile) for profile in ('legacy', 'native', 'yarn-128k'))
+        self.assertEqual((legacy.max_tokens, native.max_tokens, yarn.max_tokens), (16384, 32512, 130816))
+        self.assertEqual(native.get('cpu', 4096), legacy.get('cpu', 4096))
+        self.assertTrue(all(n.startswith('extended-full-01') for n in yarn.sources))
+        self.assertEqual(yarn.first_measured_tokens['cpu'], 16384)
+        self.assertAlmostEqual(yarn.get('cpu', 8192), yarn.get('cpu', 16384) / 2)
+        self.assertEqual(yarn.origin_interpolations['cpu'], 1)
+        with self.assertRaisesRegex(ValueError, 'no extrapolation'):
+            yarn.get('recompute', 130817)
+
+    def test_extended_loader_rejects_wrong_context_metadata(self):
+        source = Path(__file__).resolve().parents[1] / 'results' / 'extended-full-01'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            suite = root / source.name
+            job = 'yarn-128k-16384-inference'
+            (suite / job).mkdir(parents=True)
+            (suite / 'metadata.json').write_bytes((source / 'metadata.json').read_bytes())
+            meta = json.loads((source / job / 'metadata.json').read_text())
+            meta['arguments']['context'] = 'native'
+            (suite / job / 'metadata.json').write_text(json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, 'Context or prefix mismatch'):
+                extended_points(root, 'yarn-128k')
+
     def test_typing_expiry_demotes_unused_ready_cache_and_never_expires_a_later_request(self):
         events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
                   Event(2, 'typing', 'a', 2), Event(4, 'request', 'a', 3, 100, 0, 100, 100),

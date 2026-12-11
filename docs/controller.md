@@ -253,8 +253,8 @@ Set an explicit calibration identity in real integration; `unconfigured` is only
 for tests/examples, not a validated model/context identity.
 
 The runnable receiver currently reuses the legacy metadata-checked native 1K–16K
-loader, including its explicit interpolation-to-zero below 1K. Native/YaRN
-extended profile construction/selection is still separate work. Keep initial
+loader, including its explicit interpolation-to-zero below 1K. Logical replay
+and stress tests can select extended Native or YaRN profiles. Keep initial
 emitter/generator smoke runs within that limit (same `--cap 16384` on both), or
 inject an appropriately validated profile before using larger engine caches.
 Signal-only runs provide no inference or serving-performance evidence.

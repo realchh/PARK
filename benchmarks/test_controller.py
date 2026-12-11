@@ -227,6 +227,51 @@ class ControllerTests(unittest.TestCase):
         self.controller.complete(result, snap)
         self.assertEqual(self.controller.snapshot.caches[0].tiers, {'gpu'})
 
+    def test_gpu_pressure_spills_to_ssd_and_releases_an_oversized_prefix(self):
+        gib = 2**30
+        backend = FakeBackend(gpu_bytes=8 * gib, cpu_bytes=4 * gib, ssd_bytes=4 * gib,
+                              caches=[
+                                  replace(cache('a', 'gpu'), size_bytes=3 * gib),
+                                  replace(cache('b', 'gpu'), size_bytes=5 * gib),
+                                  replace(cache('host', 'cpu'), size_bytes=4 * gib),
+                              ])
+        self.controller.observe(backend.snapshot())
+
+        spill, = self.controller.pressure('gpu', 8 * gib)
+        self.assertEqual((spill.kind, spill.session_id, spill.source, spill.target),
+                         ('demote', 'a', 'gpu', 'ssd'))
+        result, snap = backend.accept(spill)
+        self.assertEqual(result.status, 'accepted')
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual(snap.gpu_free_bytes, 0)
+
+        result, snap = backend.finish(spill.action_id)
+        self.assertEqual(snap.ssd_free_bytes, gib)
+        release, = self.controller.complete(result, snap)
+        self.assertEqual((release.kind, release.session_id, release.source, release.reason),
+                         ('release', 'b', 'gpu', 'gpu_pressure_no_backing_capacity'))
+        result, snap = backend.accept(release)
+        self.assertEqual(result.status, 'accepted')
+        self.assertEqual(self.controller.complete(result, snap), [])
+        result, snap = backend.finish(release.action_id)
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual({entry.session_id: entry.tiers for entry in snap.caches},
+                         {'a': {'ssd'}, 'host': {'cpu'}})
+
+        # A missing prefix offers no restore. The engine would need to recompute it.
+        self.assertEqual(self.controller.pressure('gpu', 0), [])
+        self.assertEqual(self.controller.handle(self.event('typing', sid='b')), [])
+        restore, = self.controller.handle(self.event('typing', sid='a'))
+        self.assertEqual((restore.kind, restore.session_id, restore.source, restore.target),
+                         ('prefetch', 'a', 'ssd', 'gpu'))
+        result, snap = backend.accept(restore)
+        self.assertEqual(result.status, 'accepted')
+        self.assertEqual(self.controller.complete(result, snap), [])
+        result, snap = backend.finish(restore.action_id)
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual({entry.session_id: entry.tiers for entry in snap.caches},
+                         {'a': {'ssd', 'gpu'}, 'host': {'cpu'}})
+
     def test_controller_restarts_use_distinct_action_namespaces(self):
         other = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock)
         snap = EngineSnapshot(0, 100, 100, 0, (cache(),))

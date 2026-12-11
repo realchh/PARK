@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 import hashlib
+import math
 from pathlib import Path
 import random
 
 from replay_events import Config, Costs, Event, Replay, prepare, save_csv, save_json
+from replay_calibration import PROFILES
 
 
 ABANDONMENT_WINDOW_S = 60
@@ -98,7 +100,15 @@ def perturb(events, scenario, seed):
 
 def measure(events, costs, config, policy, window):
     run = Replay(costs, config, policy).run(events, observation_window=window)
+    outcomes = Counter(row['prefix_outcome'] for row in run.requests)
+    recovery_ms = defaultdict(float)
+    for row in run.requests:
+        recovery_ms[row['prefix_outcome']] += row['extra_recovery_proxy_ms']
+    paths = ('no_reusable_prefix', 'gpu_hit', 'prefetch_inflight', 'restore_cpu',
+             'restore_ssd', 'recompute_lost_prefix')
     return dict(**run.metrics,
+                **{f'{path}_requests': outcomes[path] for path in paths},
+                **{f'{path}_total_ms': recovery_ms[path] for path in paths},
                 prefetch_gpu_mib_seconds=run.prefetch_gpu_mib_seconds,
                 wasted_ready_prefetch_mib=run.counts['wasted_ready_prefetch_mib'],
                 cancelled_prefetch_payload_mib=run.counts['cancelled_prefetch_payload_mib'])
@@ -108,6 +118,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, default=Path('data/events/events_q0.5_best_shrink1.csv.zip'))
     parser.add_argument('--calibration-root', type=Path, default=Path('results'))
+    parser.add_argument('--profile', choices=PROFILES, default='legacy')
+    parser.add_argument('--max-tokens', type=int, help='Whole-session limit, defaults to the profile maximum.')
+    parser.add_argument('--gpu-mib', type=float, default=1024)
+    parser.add_argument('--cpu-mib', type=float, default=3500)
+    parser.add_argument('--ssd-mib', type=float, default=20000)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seeds', type=int, nargs='+', default=[11, 22, 33, 44, 55],
                         help='Perturbation seeds. Session selection and splits are fixed at seed 42.')
@@ -115,9 +130,18 @@ def main():
     if args.output.exists() or len(set(args.seeds)) != len(args.seeds):
         parser.error('Choose a new output path and unique perturbation seeds.')
 
-    costs = Costs(args.calibration_root)
-    config = Config()
-    events, train, test, workload = prepare(args.input, 16384, 200, 42, .3)
+    costs = Costs(args.calibration_root, args.profile)
+    max_tokens = costs.max_tokens if args.max_tokens is None else args.max_tokens
+    if not 0 < max_tokens <= costs.max_tokens:
+        parser.error('Whole-session limit must be positive and within the selected profile.')
+    capacities = (args.gpu_mib, args.cpu_mib, args.ssd_mib)
+    if any(not math.isfinite(v) or v < 0 for v in capacities) or args.gpu_mib == 0:
+        parser.error('Capacities must be finite and nonnegative, with a positive GPU budget.')
+    config = Config(gpu_mib=args.gpu_mib, cpu_mib=args.cpu_mib, ssd_mib=args.ssd_mib)
+    events, train, test, workload = prepare(args.input, max_tokens, 200, 42, .3)
+    largest_mib = max(e.cache_tokens for e in events) * costs.mib_per_token
+    if largest_mib > config.gpu_mib:
+        parser.error(f'The largest selected cache needs {largest_mib:g} MiB of GPU capacity.')
     training = [e for e in events if e.sid in train]
     evaluation = [e for e in events if e.sid in test]
     window = (evaluation[0].time, evaluation[-1].time)
@@ -144,11 +168,15 @@ def main():
     save_csv(args.output / 'summary.csv', rows)
     save_json(args.output / 'metadata.json', dict(
         workload=workload, calibration_sources=costs.sources, config=vars(config),
+        calibration_profile=costs.profile, first_measured_tokens=costs.first_measured_tokens,
+        max_calibrated_tokens=costs.max_tokens, largest_selected_cache_mib=largest_mib,
+        calibration_lookup_calls=dict(costs.calls), zero_anchor_interpolations=dict(costs.origin_interpolations),
         scenarios=[vars(s) for s in SCENARIOS], seeds=args.seeds, ttl_training_scores=ttl_scores,
         observation_window_s=window, no_submit_window_s=ABANDONMENT_WINDOW_S, discard_after_s=DISCARD_AFTER_S,
         script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         replay_sha256=hashlib.sha256(Path(__file__).with_name('replay_events.py').read_bytes()).hexdigest(),
-        scope='Logical 1K–16K replay with size-based reuse. Perturbations are synthetic scenarios.'))
+        calibration_loader_sha256=hashlib.sha256(Path(__file__).with_name('replay_calibration.py').read_bytes()).hexdigest(),
+        scope='Logical replay with size-based reuse. Perturbations are synthetic scenarios.'))
     print(f'Wrote {len(rows)} comparisons for {rows[0]["requests"]} evaluation requests to {args.output}')
 
 

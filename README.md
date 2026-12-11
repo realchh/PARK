@@ -9,7 +9,7 @@ and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
 ## Current status
 
-Last reviewed: **2026-12-09**.
+Last reviewed: **2026-12-11**.
 
 | Workstream | State | Evidence / next gap |
 |---|---|---|
@@ -17,7 +17,7 @@ Last reviewed: **2026-12-09**.
 | Long-context extension | Complete through 130,816 prefix tokens | Separate native and factor-4 YaRN configurations; 256-token suffix |
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
 | Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters and `round_index`; provider-specific cache semantics still need confirmation |
-| Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
+| Policy comparison | Bounded logical replay through 130,816 tokens | Native and YaRN profiles plus typing-hint stress runs at multiple GPU budgets |
 | Event emitter and request generator | Implemented and tested against mocks | Signals and session-consistent requests share a replay clock |
 | Shared policy/controller | CPU-tested prototype implemented | Shared replay heuristic, explicit action/result protocol, emitter translation, and loopback receiver |
 | Real vLLM cache execution | Planned | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
@@ -158,9 +158,11 @@ requirements pin different versions. See the [dataset pipeline instructions](doc
 ## Existing logical policy replay
 
 [replay_events.py](benchmarks/replay_events.py) compares LRU, TTL tuned on training
-sessions, a PARK-inspired heuristic, and its signal-free ablation. It currently
-loads the original **1K–16K** costs; the extended measurements have not been
-integrated into its cost loader.
+sessions, a PARK-inspired heuristic, and its signal-free ablation. Choose
+`--profile legacy` (default, through 16,384 tokens), `--profile native` (through
+32,512), or `--profile yarn-128k` (through 130,816). Native combines the original
+measurements with the extended native points. YaRN uses its own measured points
+and a modeled zero-cost anchor below its first measurement at 16,384 tokens.
 
 The default bounded workload has **150 complete sessions and 885 requests**.
 The seeded split has 45 training / 105 evaluation sessions, with 597 evaluation
@@ -171,6 +173,9 @@ requests. This is a small selected subset of the full trace. See the
 python3 benchmarks/replay_events.py --dry-run
 python3 benchmarks/replay_events.py \
   --reuse-assumption size-upper-bound --output results/replay-pilot-new
+python3 benchmarks/replay_events.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 16384 --ssd-mib 65536 \
+  --reuse-assumption size-upper-bound --output results/replay-yarn-new
 ```
 
 The explicit size-based reuse assumption is required. Shrink markers, shorter
@@ -214,6 +219,67 @@ See the [full results](results/typing-stress-01/summary.csv) and
 
 ```bash
 python3 benchmarks/stress_typing.py --output results/typing-stress-new
+```
+
+The follow-up runs use [extended Native at 2 GiB GPU](results/typing-stress-native-01/summary.csv)
+and YaRN at [8 GiB](results/typing-stress-yarn-8g-01/summary.csv) and
+[16 GiB](results/typing-stress-yarn-16g-01/summary.csv). Both YaRN runs hold the
+same 2,641 evaluation requests, 16 GiB CPU budget, and 64 GiB SSD budget. The
+native cohort has 816 evaluation requests, so comparisons across context
+profiles also change the workload.
+
+At 8 GiB GPU, PARK's unreported abandoned starts raised speculative GPU holding
+from 6,326 to 16,490 GiB·s. Explicit discard after 2 s brought it to 5,915 GiB·s,
+while modeled migration rose from 1,087 to 1,302 GiB. With original signals,
+PARK had 9.73 ms mean extra recovery and 7.11 MiB time-weighted average GPU cache;
+LRU had 0.57 ms recovery and 3,174 MiB average held on the same trace. Around 7.3%
+of YaRN cost lookups across the complete suites used the modeled zero-anchor
+segment. These runs used CPU restores and recorded SSD writes. The lower-tier
+sweep below isolates what changes when more demand falls through to SSD or
+recomputation.
+
+```bash
+python3 benchmarks/stress_typing.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 16384 --ssd-mib 65536 \
+  --output results/typing-stress-yarn-new
+```
+
+### Lower-tier capacity sweep
+
+The same 2,641 held-out YaRN requests were replayed with an 8 GiB GPU cache
+budget. The sweep reduced the CPU budget from 16 GiB to 4 GiB, then varied SSD
+capacity. Every configuration runs all 99 policy and typing-hint comparisons.
+The original-signal PARK rows below use no typing expiry. Restore and recompute
+counts are demand paths. A completed prefetch counts as a GPU hit at request
+arrival, even if its data came from SSD earlier.
+
+| CPU / SSD budget | Demand CPU restores | Demand SSD restores | Lost-prefix recomputes | Mean extra recovery (ms/request) | Modeled KV migration (GiB) |
+|---|---:|---:|---:|---:|---:|
+| [16 / 64 GiB](results/tier-pressure-yarn-reference-01/summary.csv) | 75 | 0 | 0 | 9.73 | 1,087.3 |
+| [4 / 64 GiB](results/tier-pressure-yarn-cpu4-ssd64-01/summary.csv) | 60 | 15 | 0 | 38.70 | 995.9 |
+| [4 / 8 GiB](results/tier-pressure-yarn-cpu4-ssd8-01/summary.csv) | 60 | 15 | 0 | 38.70 | 995.9 |
+| [4 / 4 GiB](results/tier-pressure-yarn-cpu4-ssd4-01/summary.csv) | 60 | 4 | 13 | 174.97 | 692.0 |
+| [4 / 0 GiB](results/tier-pressure-yarn-cpu4-ssd0-01/summary.csv) | 60 | 0 | 18 | 195.51 | 579.5 |
+
+The 8 and 64 GiB SSD runs differ only in SSD occupancy metrics across the 99
+comparisons. At 4 GiB CPU and 8 GiB SSD, 15 SSD restores account for 83% of
+PARK's total extra recovery delay. With SSD disabled, 18 lost prefixes account
+for 97% of that delay. The 4 GiB SSD case exercises both paths. The whole-cache
+model cannot retain a demoted object larger than both lower-tier budgets.
+
+At 4 GiB CPU and 8 GiB SSD, unreported abandoned hints increased speculative
+GPU holding from 6,326 to 16,501 GiB·s. Adding a two-second discard brought it to
+5,915 GiB·s, with 1,193 GiB migrated versus 996 GiB with original signals. The
+abandoned and discard values each average the same five perturbation seeds.
+
+These are logical recovery costs. The replay tallies
+demotion and SSD write costs separately, without adding queueing or transfer
+contention to the request timeline.
+
+```bash
+python3 benchmarks/stress_typing.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 4096 --ssd-mib 8192 \
+  --output results/tier-pressure-yarn-new
 ```
 
 ## Event emitter and request generator
@@ -327,9 +393,9 @@ No further broad characterization rerun is required before these steps.
 
 | Priority | Deliverable | Completion check |
 |---|---|---|
-| 1 | Native and YaRN calibration-profile builder; profile selection in replay | Validate source metadata/hashes, keep contexts separate, expose interpolation limits, reject unsupported sizes |
+| 1 | Test recovery under concurrent demand | Use the lower-tier sweep to choose cases, then measure transfer contention in the serving engine |
 | Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
-| 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
+| 2 | Collect real activity transitions | Fit submission probability over time using starts, pauses, discarded drafts, and submissions, then validate on held-out sessions |
 | 3 | Integrate the controller with emitter and engine feedback | Shared heuristic and receiver are implemented; agree on context versions and connect real snapshots/results |
 | 4 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
 
@@ -365,8 +431,8 @@ python3 -m park.receiver --run-id park-smoke-01 --calibration-root results
 The receiver accepts Aima's current envelope at `127.0.0.1:8765/events`. It
 creates no cache and executes no tensor transfers: Arsh's adapter must report
 actual cache state, claim/refcount safety, and request/action completion. The
-receiver currently uses legacy native 1K–16K calibration; extended native/YaRN
-profile selection is still next work. See the [contract and integration notes](docs/controller.md).
+receiver currently uses legacy native 1K–16K calibration. The extended profiles
+are available in logical replay and stress tests. See the [contract and integration notes](docs/controller.md).
 
 Naufal owns the controller, Aima owns the emitter and request generator, and
 Arsh owns the vLLM adapter. The emitter and generator from main are included here.
@@ -393,7 +459,7 @@ Inspect the completed repeated suite:
 
 This extension is complete. The [native-context protocol](docs/benchmarking.md#extending-calibration-beyond-16k)
 records the earlier smoke and collection steps; the completed extended results
-are the inputs for the next replay-calibration work.
+feed the Native and YaRN replay profiles.
 
 ### Extended benchmark suite
 

@@ -5,8 +5,8 @@ For current status and next work, start with the [project README](../README.md).
 For the chronological experiment record, use the
 [characterization notebook](../notebooks/PARK_characterization_plan.ipynb).
 
-**Recorded state, 2026-12-05:** extended repeated characterization is complete;
-the checked-in logical replay still uses the original 1K–16K costs. Commands
+**Recorded state, 2026-12-11.** Extended repeated characterization is complete,
+and logical replay supports legacy, extended native, and YaRN profiles. Commands
 below reproduce experiments; they are not a list of unfinished collection tasks.
 Existing result directories are preserved and rejected by new runs. Replace
 example output paths with fresh paths, or resume an identical suite explicitly.
@@ -156,7 +156,7 @@ For the current FP16 KV layout, 131,072 / 524,288 / 1,048,576 tokens occupy
 activations, attention workspaces, and temporary cache copies require additional
 memory at every size. Longer-context support and GPU fit are separate constraints.
 Restoration, demotion, and asynchronous-prefetch sweeps have now completed at
-the supported extended sizes. Integrating their costs into policy replay remains next.
+the supported extended sizes. The policy replay can use both extended configurations.
 
 ### Extended benchmark suite
 
@@ -624,9 +624,13 @@ token identity or PARK cache hits, and is not used by the current replay.
 variable-input prefill and decode are omitted. A lost-prefix recomputation curve
 is approximated by measured full-recompute minus GPU-hit latency at the benchmark's
 fixed 256-token suffix. CPU/disk restore uses the measured asynchronous zero-lead
-signal-to-ready median. Costs interpolate between measured prefix sizes; below 1K
-they interpolate to an explicit zero-cost anchor, and above 16K they fail rather
-than extrapolate. Below-1K lookup counts and all calibration hashes are recorded.
+signal-to-ready median. Use `--profile legacy` (default) through 16,384 tokens,
+`--profile native` through 32,512, or `--profile yarn-128k` through 130,816. Both
+native profiles use 1,024 tokens as their lowest measured point.
+YaRN starts at 16,384 and uses only YaRN measurements. The replay interpolates
+between measured points and uses a modeled zero-cost anchor for shorter sizes.
+It rejects lookups past the calibration maximum. Metadata records how often the
+zero-anchor segment was used and records input hashes for all calibration files.
 Percentiles summarize deterministic replay outputs, not hardware runtime uncertainty.
 
 The default seeded split holds out entire sessions: 45 training / 105 evaluation

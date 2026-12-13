@@ -9,7 +9,7 @@ and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
 ## Current status
 
-Last reviewed: **2026-12-11**.
+Last reviewed: **2026-12-13**.
 
 | Workstream | State | Evidence / next gap |
 |---|---|---|
@@ -18,7 +18,7 @@ Last reviewed: **2026-12-11**.
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
 | Dataset integration | Updated export merged and audited | Includes `round_index` and documented Claude/Codex cache counters. Real draft activity is needed to calibrate typing confidence. |
 | Policy comparison | Bounded logical replay through 130,816 tokens | Native and YaRN profiles plus typing-hint stress runs at multiple GPU budgets |
-| Event emitter and request generator | Validated with stock vLLM and the PARK receiver | The real-time smoke delivered 14 requests and 17 signals, with streamed TTFT and complete token IDs. |
+| Event emitter and request generator | Validated with stock vLLM and the PARK receiver | The [real-time replay](#real-time-stock-vllm-replay) delivered 14 requests and 17 signals, with streamed TTFT and complete token IDs. |
 | Shared policy/controller | CPU-tested prototype implemented | Shared replay heuristic, explicit action/result protocol, emitter translation, and loopback receiver |
 | Stock vLLM serving baseline | Complete through 16,368 shared prefix tokens | 4,644 cold/warm request pairs on the RTX A6000 |
 | Live PARK cache execution | Awaiting adapter integration | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
@@ -408,8 +408,7 @@ warm request reused the full shared prefix in all **4,644 measured pairs**
 
 At 16,368 tokens, avoiding recomputation saved **2.60 s of median paired
 TTFT**. Cold five-minute medians stayed within 0.4% of their respective
-full-run medians. The synthetic pairs deliberately share a prefix. A trace
-replay is needed to measure how often reusable prefixes hit in a workload.
+full-run medians. The synthetic pairs deliberately share a prefix.
 For a prefix backed by host DRAM, measure the incremental benefit of prefetch
 against restore-on-demand using the same prefix, request, and GPU budget.
 
@@ -418,10 +417,28 @@ against restore-on-demand using the same prefix, request, and GPU budget.
 [TTFT over time](results/vllm-stock-prefix-2h-01/figures/ttft-over-time.png) ·
 [Reproduction guide](docs/benchmarking.md#stock-vllm-prefix-reuse-baseline)
 
-A separate [real-time trace smoke](results/vllm-stock-trace-01/summary.json)
-served 14 requests across 8 sessions and delivered 17 signals to the PARK
-receiver. All requests recorded TTFT and returned their expected token IDs.
-This exercised the shared replay clock and the stock serving path.
+### Real-time stock vLLM replay
+
+We replayed a 10-minute trace window at 1× speed with a 16,384-token context
+cap on the same A6000. Stock vLLM served the requests and the PARK receiver
+accepted the signals on the shared replay clock.
+
+| Metric | Result |
+|---|---:|
+| Requests / sessions | 14 / 8 |
+| Signals delivered | 17 |
+| Request errors / signal errors / output-length mismatches | 0 / 0 / 0 |
+| Requests reporting GPU prefix reuse | 6 of 14 |
+| Cached prompt tokens | 28,032 of 111,202 (25.2%) |
+| Client-observed TTFT p50 / p95 | 599 ms / 5,082 ms |
+
+All 14 requests returned the expected number of completion token IDs. TTFT
+includes queueing from clustered arrivals. These measurements characterize
+one small stock vLLM smoke window.
+
+[Replay summary](results/vllm-stock-trace-01/summary.json) ·
+[Per-request timings](results/vllm-stock-trace-01/requests.jsonl) ·
+[Reproduction guide](docs/benchmarking.md#real-time-stock-vllm-replay)
 
 ## Next implementation work
 

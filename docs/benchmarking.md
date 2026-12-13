@@ -619,6 +619,8 @@ hits per length after the run. Warm-up pairs are stored separately. The
 [two-request client](../benchmarks/bench_vllm_prefix.py) can also check one
 shared prefix against an existing local `/v1/completions` endpoint.
 
+### Real-time stock vLLM replay
+
 The multi-session serving smoke uses a 10-minute window with repeated requests
 within the 16K cap. Start the stock vLLM server with the settings in the run
 metadata above, then start the [PARK receiver](controller.md#quick-checks) for
@@ -639,14 +641,17 @@ how many completion IDs were available to extend the session history. The
 generator records truncated streams and missing token IDs or usage as request
 errors. Histories start empty at the window boundary and grow within the window.
 
-The [recorded smoke](../results/vllm-stock-trace-01/summary.json) completed at
-1× with no request errors, signal errors, or output-length mismatches. It
-recorded 14 TTFT samples, with p50 **599 ms** and p95 **5,082 ms**, and six
-requests reported a positive GPU prefix hit. The window includes clustered
-arrivals, so client-observed TTFT includes queueing and varies with prompt
-length and cache reuse. Use these small-sample percentiles as a smoke check.
-The [receiver status](../results/vllm-stock-trace-01/receiver-status.json)
-confirms that the receiver handled signals without engine state or cache actions.
+The [recorded smoke](../results/vllm-stock-trace-01/summary.json) finished in
+592.6 seconds at 1×. All 14 requests recorded TTFT and returned the expected
+completion token IDs. All 17 signals were delivered. Six requests reported a
+positive GPU prefix hit, totaling 28,032 cached prompt tokens out of 111,202.
+Median TTFT was **599 ms** and p95 was **5,082 ms**. The 14-sample percentiles
+describe this specific window, including queueing during clustered arrivals.
+
+The [request log](../results/vllm-stock-trace-01/requests.jsonl) contains the
+per-request cache and latency measurements. The [receiver status](../results/vllm-stock-trace-01/receiver-status.json)
+records zero pending cache actions. The [run metadata](../results/vllm-stock-trace-01/metadata.json)
+captures the server configuration and source fingerprints.
 
 ## Dataset-aware logical replay pilot
 

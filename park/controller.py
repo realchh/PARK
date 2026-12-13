@@ -237,8 +237,12 @@ class Controller:
                 for a in list(self._pending.values()):
                     if a.session_id == event.session_id and a.kind in ('prefetch', 'demote', 'retain'):
                         self._cancel(a, 'close_hint', actions)
+        if self.heuristic.config.triage != 'latest' and event.kind != 'reset':
+            s.policy_state, s.signal_at = self.heuristic.triage(s.activity, s.activity_at, s.lifecycle,
+                                                                s.lifecycle_at, self._now)
+            s.has_signal = True
         # Preserve the replay's last-signal heuristic while retaining both state channels.
-        if not s.has_signal or event.timestamp >= s.signal_at:
+        elif not s.has_signal or event.timestamp >= s.signal_at:
             s.policy_state = 'idle' if event.kind in ('request_started', 'request_finished', 'reset') else event.kind
             s.signal_at = event.timestamp
             s.has_signal = True

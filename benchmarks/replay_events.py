@@ -315,6 +315,7 @@ class Replay:
 
     def signal(self, c, kind):
         """Record a signal on its channel; resolve both channels unless the newest signal wins outright."""
+        kind = self.heuristic.tool_round(c.lifecycle, kind)
         if kind in ('typing', 'away', 'idle'):
             c.activity, c.activity_at = kind, self.now
         else:

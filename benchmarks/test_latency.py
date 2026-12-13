@@ -105,6 +105,41 @@ class TriageTests(unittest.TestCase):
             self.assertEqual(self.resolve(rule, 'typing', 10, 'closed', 20), ('closed', 20))
             self.assertEqual(self.resolve(rule, 'typing', 30, 'request', 20), ('typing', 30))
 
+    def test_tool_loop_keeps_agent_tool_through_the_tool_result_request(self):
+        h = ParkHeuristic(HeuristicConfig(triage='tool_loop'))
+        self.assertEqual(h.tool_round('agent_tool', 'request_started'), 'agent_tool')
+        self.assertEqual(h.tool_round('agent_tool', 'reset'), 'reset')
+        self.assertEqual(h.tool_round('awaiting', 'request'), 'request')
+        self.assertEqual(ParkHeuristic().tool_round('agent_tool', 'request'), 'request')
+        self.assertEqual(h.triage('typing', 10, 'awaiting', 20, 100), ('awaiting', 20))  # Otherwise latest.
+
+    def test_replay_tool_loop_survives_request(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(10, 'agent_tool', 'a', 1),
+                  Event(10, 'request', 'a', 2, 100, 0, 100, 100), Event(15, 'awaiting', 'a', 3),
+                  Event(20, 'request', 'a', 4, 100, 0, 100, 100)]
+        for rule, expected in (('latest', ('idle', 10)), ('tool_loop', ('agent_tool', 10))):
+            run = Replay(TinyCosts(), Config(gpu_mib=10, triage=rule), 'park')
+            run.run(events[:3])
+            self.assertEqual((run.cache['a'].state, run.cache['a'].signal_at), expected, rule)
+        run = Replay(TinyCosts(), Config(gpu_mib=10, triage='tool_loop'), 'park')
+        run.run(events)
+        self.assertEqual(run.cache['a'].state, 'idle')  # Awaiting ended the loop before the last request.
+
+    def test_controller_tool_loop_is_independent_of_arrival_order(self):
+        def final_state(rule, kinds):
+            clock = ManualClock()
+            controller = Controller(Costs(), HeuristicConfig(holding_price=0, triage=rule), clock)
+            controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
+            for sequence, (kind, stream) in enumerate(kinds, 1):
+                controller.handle(SessionEvent('a', 0, sequence, clock(), kind, stream,
+                                               'r1' if kind.startswith('request') else None))
+                clock.advance(1)
+            return controller._sessions['a'].policy_state
+        hint_first = [('agent_tool', 'emitter'), ('request_started', 'engine'), ('request_finished', 'engine')]
+        hint_second = [('request_started', 'engine'), ('agent_tool', 'emitter'), ('request_finished', 'engine')]
+        self.assertEqual({final_state('latest', k) for k in (hint_first, hint_second)}, {'idle'})
+        self.assertEqual({final_state('tool_loop', k) for k in (hint_first, hint_second)}, {'agent_tool'})
+
     def test_unknown_rule_is_rejected(self):
         with self.assertRaises(ValueError):
             HeuristicConfig(triage='newest')

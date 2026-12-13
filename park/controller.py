@@ -218,7 +218,7 @@ class Controller:
                 self.stats['stale_events'] += 1
                 return []
             if event.timestamp >= s.lifecycle_at:
-                s.lifecycle, s.lifecycle_at = event.kind, event.timestamp
+                s.lifecycle, s.lifecycle_at = self.heuristic.tool_round(s.lifecycle, event.kind), event.timestamp
             request_key = (event.session_id, event.context_version)
             if event.kind == 'request_started':
                 self._active_requests.setdefault(request_key, {})[event.request_id] = event.timestamp

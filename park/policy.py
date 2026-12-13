@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import math
 
 
-TRIAGE_RULES = ('latest', 'priority', 'combine')
+TRIAGE_RULES = ('latest', 'priority', 'combine', 'tool_loop')
 REQUEST_KINDS = frozenset({'request', 'request_started', 'request_finished', 'reset'})
 # Under 'priority', these (activity, lifecycle) pairs pick a channel whichever arrived last.
 PRIORITY = {('typing', 'awaiting'): 'activity',     # The user is answering the agent's question.
@@ -60,18 +60,26 @@ class ParkHeuristic:
         'latest' keeps the newest signal. A newer request or close always wins: a request
         consumes earlier activity and a close is terminal. 'priority' overrides the newest
         signal for the pairs in PRIORITY. 'combine' keeps the higher decayed probability.
+        'tool_loop' resolves like 'latest'; callers record a request that answers a tool
+        call as agent_tool (see tool_round).
         """
         states = {'activity': (activity, activity_at),
                   'lifecycle': ('idle' if lifecycle in REQUEST_KINDS else lifecycle, lifecycle_at)}
         winner = 'activity' if activity_at > lifecycle_at else 'lifecycle'
         terminal = lifecycle in REQUEST_KINDS or lifecycle == 'closed'
-        if self.config.triage == 'latest' or (terminal and lifecycle_at >= activity_at):
+        if self.config.triage in ('latest', 'tool_loop') or (terminal and lifecycle_at >= activity_at):
             return states[winner]
         if self.config.triage == 'priority':
             winner = PRIORITY.get((activity, lifecycle), winner)
         else:
             winner = max(states, key=lambda k: (self.probability(*states[k], now), states[k][1]))
         return states[winner]
+
+    def tool_round(self, lifecycle, kind):
+        """Under 'tool_loop', a request after agent_tool answers the tool call and leaves the agent mid-loop."""
+        if self.config.triage == 'tool_loop' and lifecycle == 'agent_tool' and kind in REQUEST_KINDS - {'reset'}:
+            return 'agent_tool'
+        return kind
 
     def holding_cost(self, size_mib):
         return self.config.holding_price * size_mib * self.config.horizon_s

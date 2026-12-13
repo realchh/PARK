@@ -229,6 +229,7 @@ class Config:
     idle_s: float = 8
     closed_shared: bool = True
     typing_expiry_s: float | None = None
+    triage: str = 'latest'
 
 
 @dataclass
@@ -245,13 +246,18 @@ class Cache:
     maintenance: int = 0
     prefetched: bool = False
     typing_generation: int = 0
+    activity: str = 'idle'
+    activity_at: float = -1e30
+    lifecycle: str = 'idle'
+    lifecycle_at: float = -1e30
 
 
 class Replay:
     def __init__(self, costs, config, policy):
         self.costs, self.cfg, self.policy = costs, config, policy
         self.heuristic = ParkHeuristic(HeuristicConfig(holding_price=config.holding_price,
-                                                      horizon_s=config.horizon_s, idle_s=config.idle_s))
+                                                      horizon_s=config.horizon_s, idle_s=config.idle_s,
+                                                      triage=config.triage))
         self.cache = {}
         self.now = 0.
         self.area = Counter()
@@ -307,9 +313,23 @@ class Replay:
             c.version += 1
             self.counts['prefetch_cancelled'] += 1
 
+    def signal(self, c, kind):
+        """Record a signal on its channel; resolve both channels unless the newest signal wins outright."""
+        kind = self.heuristic.tool_round(c.lifecycle, kind)
+        if kind in ('typing', 'away', 'idle'):
+            c.activity, c.activity_at = kind, self.now
+        else:
+            c.lifecycle, c.lifecycle_at = kind, self.now
+        if self.cfg.triage == 'latest':
+            c.state, c.signal_at = ('idle' if kind == 'request' else kind), self.now
+        else:
+            c.state, c.signal_at = self.heuristic.triage(c.activity, c.activity_at, c.lifecycle, c.lifecycle_at, self.now)
+
     def withdraw_typing(self, c, reason):
         c.typing_generation += 1
-        if c.state == 'typing':
+        if self.cfg.triage != 'latest' and c.activity == 'typing':
+            self.signal(c, 'idle')
+        elif c.state == 'typing':
             c.state, c.signal_at = 'idle', self.now
         if c.pending is not None:
             self.cancel(c)
@@ -462,7 +482,8 @@ class Replay:
                 self.counts['recomputed_prefix_tokens'] += e.reusable_tokens
         self.gpu_room(e.cache_tokens*self.costs.mib_per_token,c.sid)
         c.tier, c.tokens = 'gpu', e.cache_tokens
-        c.last, c.state, c.signal_at = self.now,'idle',self.now
+        c.last = self.now
+        self.signal(c, 'request')
         c.generation += 1
         if self.policy=='ttl':
             self.schedule(self.now+self.cfg.ttl_s,'ttl',c,c.generation)
@@ -488,7 +509,7 @@ class Replay:
         elif self.policy == 'park' and e.kind == 'typing_discarded':
             self.withdraw_typing(c, 'typing_discarded')
         elif self.policy=='park' and e.kind in ['typing','away','awaiting','agent_tool']:
-            c.state, c.signal_at = e.kind,self.now
+            self.signal(c, e.kind)
             if e.kind=='typing':
                 self.prefetch(c)
                 if self.cfg.typing_expiry_s is not None:

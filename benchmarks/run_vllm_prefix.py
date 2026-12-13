@@ -53,10 +53,11 @@ def stop_server(server):
 def summarize(rows):
     summary = []
     for length, pairs in sorted(rows.items()):
+        valid = [pair for pair in pairs if pair['passed']]
         summary.append(dict(
-            prefix_tokens=length, pairs=len(pairs), valid_pairs=sum(p['passed'] for p in pairs),
+            prefix_tokens=length, pairs=len(pairs), valid_pairs=len(valid),
             full_hit_pairs=sum(p['warm']['cached_tokens'] == length for p in pairs),
-            **{f'{kind}_ttft_p{p}_ms': quantile([r[kind]['ttft_ms'] for r in pairs], p / 100)
+            **{f'{kind}_ttft_p{p}_ms': quantile([r[kind]['ttft_ms'] for r in valid], p / 100) if valid else None
                for kind in ('cold', 'warm') for p in (50, 95)}))
     return summary
 

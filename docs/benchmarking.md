@@ -614,10 +614,12 @@ a loopback vLLM server. Start it in a `tmux` session for an unattended run.
 
 `progress.json` updates every 30 seconds while measuring. `pairs.jsonl` saves
 each completed pair with client-observed first-token time, full-response time,
-and cached-token counts. `summary.csv` reports p50/p95 TTFT and full prefix
-hits per length after the run. Warm-up pairs are stored separately. The
-[two-request client](../benchmarks/bench_vllm_prefix.py) can also check one
-shared prefix against an existing local `/v1/completions` endpoint.
+and cached-token counts. `summary.csv` counts measured pairs, validated pairs,
+and full prefix hits. It reports p50/p95 TTFT using validated pairs. Percentile
+cells are blank for a prefix length with zero valid pairs. Warm-up pairs are
+stored separately. The [two-request client](../benchmarks/bench_vllm_prefix.py)
+can also check one shared prefix against an existing local `/v1/completions`
+endpoint.
 
 ### Real-time stock vLLM replay
 

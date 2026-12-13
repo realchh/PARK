@@ -56,6 +56,32 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu', 'gpu'})
         self.assertEqual(self.controller.pending_actions, ())
 
+    def test_first_signal_can_predate_initial_snapshot_observation(self):
+        self.clock.advance(100)
+        self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
+        typing = replace(self.event('typing'), timestamp=99)
+        prefetch, = self.controller.handle(typing)
+        self.assertEqual((prefetch.kind, prefetch.session_id), ('prefetch', 'a'))
+        self.assertEqual(self.controller.session_state('a')['signal_at'], 99)
+
+        older_hint = replace(self.event('awaiting', stream='lifecycle'), timestamp=98)
+        self.assertEqual(self.controller.handle(older_hint), [])
+        self.assertEqual(self.controller.session_state('a')['policy_state'], 'typing')
+
+    def test_reset_timestamp_still_guards_new_context_signal_order(self):
+        self.controller.handle(self.event('idle'))
+        self.clock.advance(100)
+        self.controller.handle(self.event('reset', version=1, stream='engine'))
+        self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(version=1),)))
+
+        older_typing = replace(self.event('typing', version=1), timestamp=99)
+        self.assertEqual(self.controller.handle(older_typing), [])
+        state = self.controller.session_state('a')
+        self.assertEqual((state['policy_state'], state['signal_at']), ('idle', 100))
+
+        prefetch, = self.controller.handle(self.event('typing', version=1, sequence=2))
+        self.assertEqual((prefetch.kind, prefetch.context_version), ('prefetch', 1))
+
     def test_duplicate_out_of_order_and_future_signals(self):
         self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
         e = self.event('typing', sequence=2)

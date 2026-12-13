@@ -24,6 +24,7 @@ class _Session:
     lifecycle_at: float = -1.
     policy_state: str = 'idle'
     signal_at: float = 0.
+    has_signal: bool = False
     active: bool = False
     closed: bool = False
     next_check: float | None = None
@@ -115,6 +116,7 @@ class Controller:
             self._blocked.clear()
         self.snapshot = snapshot
         for c in snapshot.caches:
+            # Start idle decay at observation time. Only events establish signal order.
             s = self._sessions.setdefault(c.session_id, _Session(c.context_version, signal_at=self._now))
             if c.context_version == s.context_version and 'gpu' in c.tiers and s.next_check is None:
                 s.next_check = self._now + self.heuristic.config.idle_s
@@ -236,9 +238,10 @@ class Controller:
                     if a.session_id == event.session_id and a.kind in ('prefetch', 'demote', 'retain'):
                         self._cancel(a, 'close_hint', actions)
         # Preserve the replay's last-signal heuristic while retaining both state channels.
-        if event.timestamp >= s.signal_at:
+        if not s.has_signal or event.timestamp >= s.signal_at:
             s.policy_state = 'idle' if event.kind in ('request_started', 'request_finished', 'reset') else event.kind
             s.signal_at = event.timestamp
+            s.has_signal = True
         return actions + self._drive()
 
     def pressure(self, tier, required_free_bytes, *, exclude_sessions=(), snapshot=None):

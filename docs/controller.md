@@ -163,7 +163,9 @@ requests remain protected after a `closed` hint. A later real request or typing
 hint can reopen the session. The controller drops a close hint that predates the
 latest typing hint or lifecycle event in the same context. Event timestamps must
 be finite seconds in the controller clock domain, no later than receipt. Do not
-send token truth or future request times.
+send token truth or future request times. The first snapshot starts idle decay.
+Signal ordering starts with the first accepted event in the context, including
+a reset when one creates that context.
 
 An [EngineSnapshot](../park/types.py) is an atomic authoritative report containing:
 
@@ -254,7 +256,9 @@ Durable controller recovery and production service supervision remain future wor
 
 POST responses include newly proposed actions. Returning an action in a response
 does not acknowledge it; proposals remain pollable until accepted. All JSON bodies
-are limited to 1 MiB. The prototype uses no tensor serialization over HTTP.
+are limited to 1 MiB. A five-second socket inactivity timeout applies from
+connection setup, including request-line, header, and body reads. The prototype
+uses no tensor serialization over HTTP.
 
 ## Calibration and remaining integration work
 

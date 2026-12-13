@@ -73,6 +73,8 @@ class ControllerServer(HTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5  # StreamRequestHandler applies this before reading the request line.
+
     def _reply(self, status, value):
         data = json.dumps(value).encode()
         self.send_response(status)
@@ -92,7 +94,6 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 1024**2:
                 raise ValueError('JSON body must contain 1 through 1048576 bytes.')
-            self.connection.settimeout(5)
             payload = json.loads(self.rfile.read(length))
             result = self.server.router.dispatch('POST', self.path, payload)
         except (ValueError, TypeError, KeyError, TimeoutError) as exc:

@@ -16,16 +16,18 @@ Last reviewed: **2026-12-11**.
 | Hardware characterization | Complete for the recorded setup | Actual GPU inference, restoration, demotion, and asynchronous-prefetch measurements |
 | Long-context extension | Complete through 130,816 prefix tokens | Separate native and factor-4 YaRN configurations; 256-token suffix |
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
-| Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters and `round_index`; provider-specific cache semantics still need confirmation |
+| Dataset integration | Updated export merged and audited | Includes `round_index` and documented Claude/Codex cache counters. Real draft activity is needed to calibrate typing confidence. |
 | Policy comparison | Bounded logical replay through 130,816 tokens | Native and YaRN profiles plus typing-hint stress runs at multiple GPU budgets |
-| Event emitter and request generator | Implemented and tested against mocks | Signals and session-consistent requests share a replay clock |
+| Event emitter and request generator | Validated with stock vLLM and the PARK receiver | The real-time smoke delivered 14 requests and 17 signals, with streamed TTFT and complete token IDs. |
 | Shared policy/controller | CPU-tested prototype implemented | Shared replay heuristic, explicit action/result protocol, emitter translation, and loopback receiver |
-| Real vLLM cache execution | Planned | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
+| Stock vLLM serving baseline | Complete through 16,368 shared prefix tokens | 4,644 cold/warm request pairs on the RTX A6000 |
+| Live PARK cache execution | Awaiting adapter integration | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
 
-**What the results establish:** measured cache-operation costs and successful
-cache/recompute consistency checks on the characterized system. The existing
-policy results are simulations. End-to-end serving gains under concurrent load
-have not yet been demonstrated.
+The hardware benchmarks establish cache-operation costs and cache/recompute
+consistency on the characterized system. Stock vLLM establishes the cost of a
+cold prefix and the latency of a GPU prefix hit in serial serving. The PARK
+policy comparisons use logical replay. Live comparisons under concurrent load
+remain a separate experiment.
 
 ## Start here
 
@@ -38,6 +40,7 @@ have not yet been demonstrated.
 | [Benchmark and dataset guide](docs/benchmarking.md) | Detailed setup, individual harness commands, generation pipeline, monitoring, and resume instructions |
 | [Controller contract](docs/controller.md) | Emitter/adapter API, acknowledgement and reservation rules, CPU demo, and prototype limitations |
 | [Extended comparison figure](results/extended-full-01/characterization-summary.png) | Presentation-ready plot of measured first-token times |
+| [Stock vLLM latency figures](results/vllm-stock-prefix-2h-01/figures) | First-token latency by prefix length and across the two-hour run |
 
 ## Completed characterization
 
@@ -383,21 +386,50 @@ prompt tokens reused. Unit tests: [test_emitter.py](benchmarks/test_emitter.py),
 cd benchmarks && ../.venv/bin/python -m unittest test_emitter test_generator
 ```
 
-Before real runs: start vLLM with prefix caching, `--max-model-len 130816` (YaRN)
-and `--enable-prompt-tokens-details`, and confirm it returns `token_ids`;
-otherwise only the prompt part of each history is reusable.
+Start serving smoke tests with `--cap 16384` and a vLLM server configured for
+prefix caching and prompt-token details. Verify it returns `token_ids` so the
+generator can append the actual completion to each session's history. The
+extended YaRN configuration is for later long-context comparisons.
+
+## Stock vLLM prefix-reuse benchmark
+
+We ran stock **vLLM 0.15.1** with **Qwen2.5-Coder-7B FP16** on the **RTX A6000**.
+The two-hour run used serial request pairs with a fresh synthetic prefix per
+pair, one differing suffix token, and eight generated tokens per request. The
+warm request reused the full shared prefix in all **4,644 measured pairs**
+(1,161 per length).
+
+| Shared prefix tokens | Cold TTFT p50 / p95 (ms) | Warm TTFT p50 / p95 (ms) |
+|---:|---:|---:|
+| 1,024 | 151.2 / 152.3 | 50.0 / 51.5 |
+| 4,096 | 595.1 / 599.3 | 50.3 / 59.9 |
+| 8,192 | 1,200.3 / 1,208.6 | 62.2 / 71.4 |
+| 16,368 | 2,681.2 / 2,691.8 | 77.4 / 90.2 |
+
+At 16,368 tokens, avoiding recomputation saved **2.60 s of median paired
+TTFT**. Cold five-minute medians stayed within 0.4% of their respective
+full-run medians. The synthetic pairs deliberately share a prefix. A trace
+replay is needed to measure how often reusable prefixes hit in a workload.
+For a prefix backed by host DRAM, measure the incremental benefit of prefetch
+against restore-on-demand using the same prefix, request, and GPU budget.
+
+[Summary CSV](results/vllm-stock-prefix-2h-01/summary.csv) ·
+[TTFT by prefix length](results/vllm-stock-prefix-2h-01/figures/ttft-by-prefix-length.png) ·
+[TTFT over time](results/vllm-stock-prefix-2h-01/figures/ttft-over-time.png) ·
+[Reproduction guide](docs/benchmarking.md#stock-vllm-prefix-reuse-baseline)
+
+A separate [real-time trace smoke](results/vllm-stock-trace-01/summary.json)
+served 14 requests across 8 sessions and delivered 17 signals to the PARK
+receiver. All requests recorded TTFT and returned their expected token IDs.
+This exercised the shared replay clock and the stock serving path.
 
 ## Next implementation work
 
-No further broad characterization rerun is required before these steps.
-
-| Priority | Deliverable | Completion check |
+| Order | Deliverable | Completion check |
 |---|---|---|
-| 1 | Test recovery under concurrent demand | Use the lower-tier sweep to choose cases, then measure transfer contention in the serving engine |
-| Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
-| 2 | Collect real activity transitions | Fit submission probability over time using starts, pauses, discarded drafts, and submissions, then validate on held-out sessions |
-| 3 | Integrate the controller with emitter and engine feedback | Shared heuristic and receiver are implemented; agree on context versions and connect real snapshots/results |
-| 4 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
+| 1 | Integrate Arsh's adapter with one session | Agree on the engine version and context-version mapping. Verify GPU→CPU demotion, safe block references, and authoritative transfer completion. Compare restore-on-demand with completed prefetch on identical prompts. |
+| 2 | Compare policies under concurrent demand | Replay identical request schedules with stock vLLM and PARK with and without signals. Report TTFT p50/p95, actual cache hits, GPU cache held, and bytes moved. Add SSD and reproduce both recovery paths from the 4 GiB CPU / 4 GiB SSD replay using the engine's block accounting. |
+| Parallel | Collect real activity transitions | Use the [draft event fields](docs/dataset.md#activity-data-for-the-prefetch-confidence-model) to estimate submission probability over time and validate on held-out sessions. |
 
 The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of
 about 7 GiB**. Larger replay budgets must account for the largest selected cache;

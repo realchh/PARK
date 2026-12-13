@@ -1,0 +1,90 @@
+[
+  {
+    "passed": true,
+    "url": "http://127.0.0.1:18080/v1/completions",
+    "model": "Qwen/Qwen2.5-Coder-7B",
+    "seed": -1,
+    "session": "park-stock-smoke--1",
+    "shared_prefix_tokens": 1024,
+    "cold": {
+      "prompt_tokens": 1025,
+      "completion_tokens": 8,
+      "cached_tokens": null,
+      "ttft_ms": 244.13983197882771,
+      "elapsed_ms": 385.89239586144686
+    },
+    "warm": {
+      "prompt_tokens": 1025,
+      "completion_tokens": 8,
+      "cached_tokens": 1024,
+      "ttft_ms": 55.289993062615395,
+      "elapsed_ms": 194.81550296768546
+    }
+  },
+  {
+    "passed": true,
+    "url": "http://127.0.0.1:18080/v1/completions",
+    "model": "Qwen/Qwen2.5-Coder-7B",
+    "seed": -2,
+    "session": "park-stock-smoke--2",
+    "shared_prefix_tokens": 4096,
+    "cold": {
+      "prompt_tokens": 4097,
+      "completion_tokens": 8,
+      "cached_tokens": null,
+      "ttft_ms": 566.1252639256418,
+      "elapsed_ms": 728.1167558394372
+    },
+    "warm": {
+      "prompt_tokens": 4097,
+      "completion_tokens": 8,
+      "cached_tokens": 4096,
+      "ttft_ms": 51.97996087372303,
+      "elapsed_ms": 197.65204703435302
+    }
+  },
+  {
+    "passed": true,
+    "url": "http://127.0.0.1:18080/v1/completions",
+    "model": "Qwen/Qwen2.5-Coder-7B",
+    "seed": -3,
+    "session": "park-stock-smoke--3",
+    "shared_prefix_tokens": 8192,
+    "cold": {
+      "prompt_tokens": 8193,
+      "completion_tokens": 8,
+      "cached_tokens": null,
+      "ttft_ms": 1136.4493370056152,
+      "elapsed_ms": 1299.209042917937
+    },
+    "warm": {
+      "prompt_tokens": 8193,
+      "completion_tokens": 8,
+      "cached_tokens": 8192,
+      "ttft_ms": 63.08397697284818,
+      "elapsed_ms": 207.42951426655054
+    }
+  },
+  {
+    "passed": true,
+    "url": "http://127.0.0.1:18080/v1/completions",
+    "model": "Qwen/Qwen2.5-Coder-7B",
+    "seed": -4,
+    "session": "park-stock-smoke--4",
+    "shared_prefix_tokens": 16368,
+    "cold": {
+      "prompt_tokens": 16369,
+      "completion_tokens": 8,
+      "cached_tokens": null,
+      "ttft_ms": 2547.2940406762064,
+      "elapsed_ms": 2735.3816898539662
+    },
+    "warm": {
+      "prompt_tokens": 16369,
+      "completion_tokens": 8,
+      "cached_tokens": 16368,
+      "ttft_ms": 81.37065777555108,
+      "elapsed_ms": 227.00178483501077
+    }
+  }
+]

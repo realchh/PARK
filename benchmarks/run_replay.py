@@ -58,6 +58,7 @@ def main():
     ap.add_argument('--cap', type=int, default=CAP, help='max prompt + output tokens per request')
     ap.add_argument('--keep-long', action='store_true', help='cap long sessions instead of dropping them')
     ap.add_argument('--delay-ms', type=float, default=0.0, help='fixed network delay per signal')
+    ap.add_argument('--stream', action='store_true', help='Collect TTFT from streamed completion token IDs')
     ap.add_argument('--out', type=Path, required=True, help='new output directory')
     ap.add_argument('--dry-run', action='store_true', help='print what would be sent, without sending')
     args = ap.parse_args()
@@ -82,8 +83,9 @@ def main():
         def send_signal(body):
             send(body)
             signal_log.write(json.dumps(body) + '\n')
+            signal_log.flush()
 
-        result = replay(sessions, signals, send_signal, http_client(args.vllm_url), args.model,
+        result = replay(sessions, signals, send_signal, http_client(args.vllm_url, stream=args.stream), args.model,
                         args.speed, args.delay_ms, args.cap, args.seed, t0=args.start,
                         request_log=request_log)
     settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}

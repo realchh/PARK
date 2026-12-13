@@ -1,0 +1,47 @@
+{
+  "packages": {
+    "vllm": "0.15.1",
+    "torch": "2.9.1+cu129",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2"
+  },
+  "gpu": {
+    "name": "NVIDIA RTX A6000",
+    "uuid": "GPU-eba7f2b5-213d-9274-b5e1-62642459c7dc",
+    "kernel_driver": "595.91.07"
+  },
+  "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+  "server_args": [
+    "--served-model-name",
+    "Qwen/Qwen2.5-Coder-7B",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18080",
+    "--enable-prefix-caching",
+    "--enable-prompt-tokens-details",
+    "--max-model-len",
+    "16384",
+    "--max-num-seqs",
+    "2",
+    "--max-num-batched-tokens",
+    "8192",
+    "--dtype",
+    "float16",
+    "--gpu-memory-utilization",
+    "0.5",
+    "--enforce-eager"
+  ],
+  "cuda_device_selection": {
+    "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+    "CUDA_VISIBLE_DEVICES": "0"
+  },
+  "nvml": "595.91.07 scoped with LD_LIBRARY_PATH for the loaded driver",
+  "effective_engine": {
+    "attention_backend": "FLASH_ATTN",
+    "available_kv_cache_gib_reported": 8.32,
+    "gpu_kv_cache_tokens": 155840
+  },
+  "client_sha256": "845005e9ad09c3dccad7527d20388a1518688a50973fdd26b646f10c535cad28",
+  "scope": "Stock prefix reuse smoke test after one warm-up pair with a different seed"
+}

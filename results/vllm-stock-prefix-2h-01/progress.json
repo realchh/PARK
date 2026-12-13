@@ -1,0 +1,16 @@
+{
+  "status": "complete",
+  "pid": 379118,
+  "elapsed_seconds": 7249.4,
+  "measurement_seconds": 7202.0,
+  "duration_seconds": 7200.0,
+  "pairs": 4644,
+  "pairs_by_length": {
+    "1024": 1161,
+    "4096": 1161,
+    "8192": 1161,
+    "16368": 1161
+  },
+  "updated_utc": "2026-12-11T19:55:00.867568+00:00",
+  "error": null
+}

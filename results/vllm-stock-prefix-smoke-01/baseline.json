@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "url": "http://127.0.0.1:18080/v1/completions",
+  "model": "Qwen/Qwen2.5-Coder-7B",
+  "seed": 0,
+  "session": "park-stock-smoke-0",
+  "shared_prefix_tokens": 4096,
+  "cold": {
+    "prompt_tokens": 4097,
+    "completion_tokens": 8,
+    "cached_tokens": null,
+    "ttft_ms": 592.6888538524508,
+    "elapsed_ms": 754.1542709805071
+  },
+  "warm": {
+    "prompt_tokens": 4097,
+    "completion_tokens": 8,
+    "cached_tokens": 4096,
+    "ttft_ms": 47.79931763187051,
+    "elapsed_ms": 195.74829982593656
+  }
+}

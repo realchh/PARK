@@ -18,9 +18,11 @@ from pathlib import Path
 import random
 import threading
 import time
+import urllib.error
 import urllib.request
 
 from audit_events import event_rows
+from characterize import quantile
 
 VOCAB = (1000, 150000)  # ordinary Qwen2.5 token IDs, below its special tokens (151643+)
 CAP = 130816  # longest context measured for Qwen2.5-Coder-7B (YaRN) on the A6000
@@ -102,12 +104,55 @@ def body(request, prompt, model, cap=CAP):
             'user': request.session_id}
 
 
-def http_client(url, timeout=600):
+def read_completion_stream(response, started):
+    """Read vLLM's completion deltas, keeping the original generated token IDs."""
+    token_ids = []
+    ttft_ms = None
+    usage = None
+    for line in response:
+        if not line.startswith(b'data:'):
+            continue
+        received = time.monotonic()
+        data = line[5:].strip()
+        if data == b'[DONE]':
+            break
+        chunk = json.loads(data)
+        if 'error' in chunk:
+            raise ValueError(f"vLLM stream error: {chunk['error']}")
+        for choice in chunk.get('choices', ()):
+            ids = choice.get('token_ids') or []
+            if ids:
+                if ttft_ms is None:
+                    ttft_ms = (received - started) * 1000
+                token_ids.extend(ids)
+        if chunk.get('usage') is not None:
+            usage = chunk['usage']
+    else:
+        raise ValueError('Completion stream ended before [DONE].')
+    if ttft_ms is None or usage is None or usage.get('completion_tokens') != len(token_ids):
+        raise ValueError('Completion stream must include token IDs matching final usage.')
+    return {'choices': [{'token_ids': token_ids}], 'usage': usage,
+            'ttft_ms': ttft_ms, 'latency_ms': (time.monotonic() - started) * 1000}
+
+
+def http_client(url, timeout=600, *, stream=False):
     def post(payload):
+        if stream:
+            payload = dict(payload, stream=True, stream_options={'include_usage': True})
         request = urllib.request.Request(url, data=json.dumps(payload).encode(), method='POST',
                                          headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read())
+        started = time.monotonic()
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                reply = read_completion_stream(response, started) if stream else json.load(response)
+        except urllib.error.HTTPError as exc:
+            if not stream:
+                raise
+            with exc:
+                raise ValueError(f'HTTP {exc.code}: {exc.read().decode(errors="replace")}') from exc
+        if stream and reply['usage'].get('prompt_tokens') != len(payload['prompt']):
+            raise ValueError(f"Unexpected prompt length in usage: {reply['usage']}")
+        return reply
     return post
 
 
@@ -143,10 +188,14 @@ def run(sessions, post, model, speed=60.0, cap=CAP, seed=0, log=None, t0=None, s
                 output = history.fresh(q.output_tokens)
             else:
                 usage = reply.get('usage') or {}
-                output = reply['choices'][0].get('token_ids') or history.fresh(q.output_tokens)
+                ids = reply['choices'][0].get('token_ids') or []
+                output = ids or history.fresh(q.output_tokens)
                 record.update(output_tokens=usage.get('completion_tokens'),
+                              returned_token_ids=len(ids),
                               cached_tokens=(usage.get('prompt_tokens_details') or {}).get('cached_tokens'),
-                              latency_ms=round(1000 * (time.monotonic() - sent), 3))
+                              latency_ms=round(reply.get('latency_ms', 1000 * (time.monotonic() - sent)), 3))
+                if 'ttft_ms' in reply:
+                    record['ttft_ms'] = round(reply['ttft_ms'], 3)
             history.add_output(output[:q.output_tokens])
             with lock:
                 records.append(record)
@@ -161,7 +210,7 @@ def run(sessions, post, model, speed=60.0, cap=CAP, seed=0, log=None, t0=None, s
         t.join()
     ok = [r for r in records if 'error' not in r]
     cached = [r['cached_tokens'] for r in ok if r.get('cached_tokens') is not None]
-    return {'sent': len(records), 'errors': len(records) - len(ok), 'sessions': len(sessions),
+    result = {'sent': len(records), 'errors': len(records) - len(ok), 'sessions': len(sessions),
             'capped_requests': sum(r['capped'] for r in records),
             'capped_sessions': len({r['session_id'] for r in records if r['capped']}),
             'prompt_tokens': sum(r['prompt_tokens'] for r in records),
@@ -169,6 +218,11 @@ def run(sessions, post, model, speed=60.0, cap=CAP, seed=0, log=None, t0=None, s
             'output_mismatch': sum(r['output_tokens'] != r['max_tokens'] for r in ok),
             'max_late_ms': max(r['late_ms'] for r in records),
             'wall_s': round(time.monotonic() - start, 3)}
+    ttft = [r['ttft_ms'] for r in ok if 'ttft_ms' in r]
+    if ttft:
+        result.update(ttft_samples=len(ttft), ttft_p50_ms=round(quantile(ttft, .5), 3),
+                      ttft_p95_ms=round(quantile(ttft, .95), 3))
+    return result
 
 
 def main():
@@ -185,6 +239,7 @@ def main():
     ap.add_argument('--keep-long', action='store_true',
                     help='cap sessions longer than --cap instead of dropping them')
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--stream', action='store_true', help='Collect TTFT from streamed completion token IDs')
     ap.add_argument('--log', type=Path, default=Path('results/request-generator/requests.jsonl'))
     ap.add_argument('--dry-run', action='store_true', help='print request sizes instead of sending')
     args = ap.parse_args()
@@ -217,7 +272,8 @@ def main():
         return
     args.log.parent.mkdir(parents=True, exist_ok=True)
     with args.log.open('w') as log:
-        result = run(sessions, http_client(args.url), args.model, args.speed, args.cap, args.seed, log)
+        result = run(sessions, http_client(args.url, stream=args.stream),
+                     args.model, args.speed, args.cap, args.seed, log)
     print(json.dumps(result))
 
 

@@ -1,0 +1,17 @@
+{"seq": 0, "session_id": "claude:011300f4-f478-3e9f-5e2f-2da312451998", "kind": "awaiting", "category": "lifecycle", "trace_time": 9463732.682, "sent_at": 1797027410.7825418}
+{"seq": 1, "session_id": "claude:e3a6066e-fc8c-b63d-2c26-6928ad16e3d9", "kind": "awaiting", "category": "lifecycle", "trace_time": 9463734.341, "sent_at": 1797027412.441541}
+{"seq": 2, "session_id": "claude:6af055ed-5b58-0b9a-fcb2-38fb3db5b533", "kind": "awaiting", "category": "lifecycle", "trace_time": 9463734.742, "sent_at": 1797027412.8425205}
+{"seq": 3, "session_id": "claude:011300f4-f478-3e9f-5e2f-2da312451998", "kind": "closed", "category": "lifecycle", "trace_time": 9463803.559, "sent_at": 1797027481.6595678}
+{"seq": 4, "session_id": "codex:fa4885c0-55fd-fb6a-6308-6bd21b27cbb3", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464193.224, "sent_at": 1797027871.324562}
+{"seq": 5, "session_id": "codex:fa4885c0-55fd-fb6a-6308-6bd21b27cbb3", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464195.343, "sent_at": 1797027873.4435499}
+{"seq": 6, "session_id": "codex:fa4885c0-55fd-fb6a-6308-6bd21b27cbb3", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464198.681, "sent_at": 1797027876.7815545}
+{"seq": 7, "session_id": "codex:fa4885c0-55fd-fb6a-6308-6bd21b27cbb3", "kind": "awaiting", "category": "lifecycle", "trace_time": 9464200.657, "sent_at": 1797027878.7575579}
+{"seq": 8, "session_id": "codex:fa4885c0-55fd-fb6a-6308-6bd21b27cbb3", "kind": "closed", "category": "lifecycle", "trace_time": 9464212.803, "sent_at": 1797027890.9035308}
+{"seq": 9, "session_id": "codex:1fa17f1d-b0e0-83d3-d42e-a2d0e0740f25", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464213.545, "sent_at": 1797027891.645552}
+{"seq": 10, "session_id": "codex:1fa17f1d-b0e0-83d3-d42e-a2d0e0740f25", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464216.165, "sent_at": 1797027894.2655308}
+{"seq": 11, "session_id": "codex:1fa17f1d-b0e0-83d3-d42e-a2d0e0740f25", "kind": "agent_tool", "category": "lifecycle", "trace_time": 9464217.867, "sent_at": 1797027895.967543}
+{"seq": 12, "session_id": "codex:1fa17f1d-b0e0-83d3-d42e-a2d0e0740f25", "kind": "awaiting", "category": "lifecycle", "trace_time": 9464219.548, "sent_at": 1797027897.6485567}
+{"seq": 13, "session_id": "claude:e3a6066e-fc8c-b63d-2c26-6928ad16e3d9", "kind": "closed", "category": "lifecycle", "trace_time": 9464227.23, "sent_at": 1797027905.330564}
+{"seq": 14, "session_id": "claude:3a25bf09-8187-c115-8866-91fd61308b7b", "kind": "awaiting", "category": "lifecycle", "trace_time": 9464257.018, "sent_at": 1797027935.1185327}
+{"seq": 15, "session_id": "claude:bf854264-723e-a749-495e-c2f3596b2b5c", "kind": "awaiting", "category": "lifecycle", "trace_time": 9464257.432, "sent_at": 1797027935.5325203}
+{"seq": 16, "session_id": "claude:3eb118d5-3145-6969-0208-300aab2bce6b", "kind": "awaiting", "category": "lifecycle", "trace_time": 9464259.363, "sent_at": 1797027937.463529}

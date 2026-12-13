@@ -154,10 +154,12 @@ Engine lifecycle events use [SessionEvent](../park/types.py):
 `request_started` and `request_finished` require matching request IDs. Overlapping
 requests are tracked independently. Old-context finishes release old-request
 protection without overwriting newer context state. A `reset` must carry a higher
-context version and does not itself release engine references. `closed` is a hint,
-not an abort: live requests remain protected, and a later real request can reopen
-the session. Event timestamps must be finite seconds in the controller clock
-domain, no later than receipt. Do not send token truth or future request times.
+context version. Engine references remain protected through a reset, and live
+requests remain protected after a `closed` hint. A later real request or typing
+hint can reopen the session. The controller drops a close hint that predates the
+latest typing hint or lifecycle event in the same context. Event timestamps must
+be finite seconds in the controller clock domain, no later than receipt. Do not
+send token truth or future request times.
 
 An [EngineSnapshot](../park/types.py) is an atomic authoritative report containing:
 

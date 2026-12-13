@@ -20,6 +20,7 @@ class _Session:
     activity: str = 'idle'
     lifecycle: str = 'idle'
     activity_at: float = -1.
+    last_typing_at: float = -1.
     lifecycle_at: float = -1.
     policy_state: str = 'idle'
     signal_at: float = 0.
@@ -181,6 +182,9 @@ class Controller:
         if event.kind == 'request_finished' and event.timestamp < active[event.request_id]:
             self.stats['stale_events'] += 1
             return []
+        if event.kind == 'closed' and event.timestamp < s.last_typing_at:
+            self.stats['stale_events'] += 1
+            return []
         self._sequences[key] = (event.sequence, event.timestamp)
         self._blocked.clear()  # A new causal event permits reconsidering a rejected proposal.
         actions = []
@@ -197,6 +201,7 @@ class Controller:
                 return []
             s.activity, s.activity_at = event.kind, event.timestamp
             if event.kind == 'typing':
+                s.last_typing_at = event.timestamp
                 if event.timestamp >= s.lifecycle_at:
                     s.closed = False
                 self._intents.add(event.session_id)

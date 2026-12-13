@@ -67,6 +67,51 @@ class ControllerTests(unittest.TestCase):
             self.controller.handle(replace(e, sequence=3, timestamp=10))
         self.assertEqual(len(self.controller.pending_actions), 1)
 
+    def test_stale_close_cannot_release_prefix_after_typing_then_idle(self):
+        self.controller.observe(EngineSnapshot(0, 0, 100, 0, (cache(tier='gpu'),)))
+        self.clock.advance(5)
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+        self.clock.advance(1)
+        self.assertEqual(self.controller.handle(self.event('idle', sequence=2)), [])
+        state = self.controller.session_state('a')
+
+        stale_close = replace(self.event('closed', stream='lifecycle'), timestamp=4)
+        self.assertEqual(self.controller.handle(stale_close), [])
+        self.assertEqual(self.controller.session_state('a'), state)
+        self.assertEqual(self.controller.pending_actions, ())
+        self.assertEqual(self.controller.stats['stale_events'], 1)
+
+        release, = self.controller.handle(self.event('closed', sequence=2, stream='lifecycle'))
+        self.assertEqual((release.kind, release.source), ('release', None))
+
+    def test_stale_close_cannot_cancel_accepted_prefetch(self):
+        backend = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(backend.snapshot())
+        self.clock.advance(5)
+        prefetch, = self.controller.handle(self.event('typing'))
+        result, snapshot = backend.accept(prefetch)
+        self.controller.complete(result, snapshot)
+
+        stale_close = replace(self.event('closed', stream='lifecycle'), timestamp=4)
+        self.assertEqual(self.controller.handle(stale_close), [])
+        self.assertEqual(self.controller.pending_actions, (prefetch,))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        result, snapshot = backend.finish(prefetch.action_id)
+        self.assertEqual(self.controller.complete(result, snapshot), [])
+        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu', 'gpu'})
+
+    def test_stale_close_preserves_typing_intent_behind_gpu_pressure(self):
+        backend = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(backend.snapshot())
+        self.assertEqual(self.controller.pressure('gpu', 100), [])
+        self.clock.advance(5)
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+
+        stale_close = replace(self.event('closed', stream='lifecycle'), timestamp=4)
+        self.assertEqual(self.controller.handle(stale_close), [])
+        prefetch, = self.controller.pressure('gpu', 0)
+        self.assertEqual((prefetch.kind, prefetch.session_id), ('prefetch', 'a'))
+
     def test_lifecycle_does_not_erase_activity_and_active_cache_is_protected(self):
         b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache(tier='gpu')])
         self.controller.observe(b.snapshot())

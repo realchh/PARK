@@ -219,8 +219,11 @@ feedback with a current snapshot. Rejected proposals are not retried on every
 timer tick without new causal input or a changed snapshot.
 
 `pressure` is a foreground-capacity hold: it remains active until explicitly
-cleared with `required_free_bytes=0`. Background GPU prefetch is suppressed while
-a GPU demand hold exists. Reserve/admit the demand request and clear its hold on
+cleared with `required_free_bytes=0`. Demotion to CPU or SSD can allocate a new
+replica only from free capacity above the destination tier's hold and pending
+reservations. An existing destination replica can be reused with zero additional
+space. Background GPU prefetch is suppressed while a GPU demand hold exists.
+Reserve/admit the demand request and clear its hold on
 the adapter's serialized control loop: after admission, call
 `pressure('gpu', 0, snapshot=current_engine_snapshot)` to install the new usage
 and clear the hold atomically before background prefetch can run. Reclamation waits for completion before

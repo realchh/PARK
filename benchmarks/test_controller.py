@@ -272,6 +272,52 @@ class ControllerTests(unittest.TestCase):
         self.controller.complete(result, snap)
         self.assertEqual(self.controller.snapshot.caches[0].tiers, {'gpu'})
 
+    def test_gpu_demotion_preserves_destination_holds(self):
+        for cpu_free, ssd_free, tiers, target in (
+            (100, 200, {'gpu'}, 'ssd'),
+            (200, 100, {'gpu'}, 'cpu'),
+            (100, 100, {'gpu'}, None),
+            (100, 100, {'gpu', 'cpu'}, 'cpu'),
+            (100, 100, {'gpu', 'ssd'}, 'ssd'),
+        ):
+            with self.subTest(cpu_free=cpu_free, ssd_free=ssd_free, tiers=tiers):
+                controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock)
+                entry = replace(cache(tier='gpu'), tiers=frozenset(tiers))
+                controller.observe(EngineSnapshot(0, 0, cpu_free, ssd_free, (entry,)))
+                self.assertEqual(controller.pressure('cpu', 100), [])
+                self.assertEqual(controller.pressure('ssd', 100), [])
+                action, = controller.handle(self.event('away'))
+                self.assertEqual((action.kind, action.source, action.target),
+                                 ('demote' if target else 'release', 'gpu', target))
+                self.assertGreaterEqual(controller.available_bytes('cpu'), 100)
+                self.assertGreaterEqual(controller.available_bytes('ssd'), 100)
+
+    def test_cpu_demotion_preserves_ssd_hold(self):
+        for ssd_free, tiers, target in (
+            (100, {'cpu'}, None),
+            (200, {'cpu'}, 'ssd'),
+            (100, {'cpu', 'ssd'}, 'ssd'),
+        ):
+            with self.subTest(ssd_free=ssd_free, tiers=tiers):
+                controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock)
+                entry = replace(cache(), tiers=frozenset(tiers))
+                controller.observe(EngineSnapshot(0, 0, 0, ssd_free, (entry,)))
+                self.assertEqual(controller.pressure('ssd', 100), [])
+                action, = controller.pressure('cpu', 100)
+                self.assertEqual((action.kind, action.source, action.target),
+                                 ('demote' if target else 'release', 'cpu', target))
+                self.assertGreaterEqual(controller.available_bytes('ssd'), 100)
+
+    def test_gpu_demotion_accounts_for_pending_destination_reservations_and_hold(self):
+        self.controller.observe(EngineSnapshot(0, 0, 200, 0,
+                                              (cache(tier='gpu'), cache('b', 'gpu'))))
+        self.assertEqual(self.controller.pressure('cpu', 100), [])
+        first, = self.controller.handle(self.event('away'))
+        self.assertEqual((first.kind, first.target), ('demote', 'cpu'))
+        second, = self.controller.handle(self.event('away', sid='b'))
+        self.assertEqual((second.kind, second.source), ('release', 'gpu'))
+        self.assertEqual(self.controller.available_bytes('cpu'), 100)
+
     def test_gpu_pressure_spills_to_ssd_and_releases_an_oversized_prefix(self):
         gib = 2**30
         backend = FakeBackend(gpu_bytes=8 * gib, cpu_bytes=4 * gib, ssd_bytes=4 * gib,

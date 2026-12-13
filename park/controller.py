@@ -312,12 +312,16 @@ class Controller:
         if a:
             self._cancelling.add(action.action_id)
 
+    def _can_demote_to(self, c, target):
+        held_bytes, _ = self._pressure.get(target, (0, ()))
+        return target in c.tiers or self.available_bytes(target) >= c.size_bytes + held_bytes
+
     def _demote(self, c, reason, actions):
         s = self._sessions[c.session_id]
         if s.closed or c.context_version < s.context_version:
             return self._emit(c, 'release', None, None, 'closed_or_obsolete_context', actions)
         for target in ('cpu', 'ssd'):
-            if target in c.tiers or self.available_bytes(target) >= c.size_bytes:
+            if self._can_demote_to(c, target):
                 return self._emit(c, 'demote', 'gpu', target, reason, actions)
         return self._emit(c, 'release', 'gpu', None, reason + '_no_backing_capacity', actions)
 
@@ -359,7 +363,7 @@ class Controller:
                 self._cancel(inflight, 'gpu_pressure', actions)
             elif tier == 'gpu':
                 self._demote(c, 'gpu_pressure', actions)
-            elif tier == 'cpu' and ('ssd' in c.tiers or self.available_bytes('ssd') >= c.size_bytes):
+            elif tier == 'cpu' and self._can_demote_to(c, 'ssd'):
                 self._emit(c, 'demote', 'cpu', 'ssd', 'cpu_pressure', actions)
             else:
                 self._emit(c, 'release', tier, None, tier + '_pressure', actions)

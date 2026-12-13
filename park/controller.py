@@ -325,7 +325,7 @@ class Controller:
                 return self._emit(c, 'demote', 'gpu', target, reason, actions)
         return self._emit(c, 'release', 'gpu', None, reason + '_no_backing_capacity', actions)
 
-    def _make_room(self, tier, size, excludes, actions):
+    def _make_room(self, tier, size, excludes, actions, *, prefetch_probability=None):
         capacity = getattr(self.snapshot, tier + '_capacity_bytes')
         if capacity is not None and size > capacity:
             self.stats['oversize_capacity_requests'] += 1
@@ -349,13 +349,18 @@ class Controller:
             if (c.session_id in excludes or self._active_requests.get((c.session_id, c.context_version))
                     or c.context_version > s.context_version or not c.evictable):
                 continue
-            inflight = next((a for a in self._pending.values() if a.kind == 'prefetch'
-                             and self._entry(a) == c and a.action_id not in self._cancelling), None)
+            # Only foreground reclamation can choose an in-flight prefetch as a victim.
+            inflight = None
+            if prefetch_probability is None:
+                inflight = next((a for a in self._pending.values() if a.kind == 'prefetch'
+                                 and self._entry(a) == c and a.action_id not in self._cancelling), None)
             if tier not in c.tiers and not (tier == 'gpu' and inflight):
                 continue
             if self._busy(c) and inflight is None:
                 continue
             probability = self.heuristic.probability(s.policy_state, s.signal_at, self._now) if tier == 'gpu' else 0.
+            if prefetch_probability is not None and probability >= prefetch_probability:
+                continue
             candidates.append(((probability, c.last_used_at, c.session_id), c, inflight))
         if candidates:
             _, c, inflight = min(candidates, key=lambda x: x[0])
@@ -382,6 +387,7 @@ class Controller:
                     self._cancel(a, 'action_timeout', actions)
         for tier, (size, excludes) in list(self._pressure.items()):
             self._make_room(tier, size, excludes, actions)
+        prefetches = []
         for c in sorted(self.snapshot.caches, key=lambda x: (x.session_id, x.context_version)):
             s = self._sessions[c.session_id]
             if self._active_requests.get((c.session_id, c.context_version)) or not c.evictable or self._busy(c):
@@ -407,7 +413,11 @@ class Controller:
             if not self.heuristic.should_prefetch(s.policy_state, s.signal_at, self._now, cost, c.size_bytes / 2**20):
                 self._intents.discard(c.session_id)
                 continue
-            if self._make_room('gpu', c.size_bytes, {c.session_id}, actions):
+            probability = self.heuristic.probability(s.policy_state, s.signal_at, self._now)
+            prefetches.append((probability, c, source))
+        # Keep session order on ties.
+        for probability, c, source in sorted(prefetches, key=lambda p: p[0], reverse=True):
+            if self._make_room('gpu', c.size_bytes, {c.session_id}, actions, prefetch_probability=probability):
                 self._emit(c, 'prefetch', source, 'gpu', 'typing_expected_reuse', actions)
         return actions
 

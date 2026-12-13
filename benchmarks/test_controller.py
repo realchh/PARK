@@ -139,6 +139,56 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual((prefetch.kind, prefetch.session_id), ('prefetch', 'a'))
         self.assertEqual(self.controller.available_bytes('gpu'), 0)
 
+    def test_competing_prefetch_keeps_first_reservation_and_resident_on_tie(self):
+        backend = FakeBackend(gpu_bytes=100, cpu_bytes=200, caches=[cache(), cache('b')])
+        self.controller.observe(backend.snapshot())
+        first, = self.controller.handle(self.event('typing', sid='b'))
+        self.assertEqual(self.controller.handle(self.event('typing')), [])
+        self.assertEqual(self.controller.unaccepted_actions, (first,))
+
+        result, snap = backend.accept(first)
+        self.controller.complete(result, snap)
+        self.assertEqual(self.controller.tick(), [])
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        result, snap = backend.finish(first.action_id)
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual(backend.caches['b', 0].tiers, {'cpu', 'gpu'})
+        self.assertEqual(backend.caches['a', 0].tiers, {'cpu'})
+        self.assertEqual(self.controller.pending_actions, ())
+
+    def test_higher_priority_prefetch_waits_for_transfer_before_demoting_resident(self):
+        backend = FakeBackend(gpu_bytes=100, cpu_bytes=200, caches=[cache(), cache('b')])
+        self.controller.observe(backend.snapshot())
+        first, = self.controller.handle(self.event('typing'))
+        result, snap = backend.accept(first)
+        self.controller.complete(result, snap)
+        self.clock.advance(1)
+        self.assertEqual(self.controller.handle(self.event('typing', sid='b')), [])
+
+        result, snap = backend.finish(first.action_id)
+        demote, = self.controller.complete(result, snap)
+        self.assertEqual((demote.kind, demote.session_id), ('demote', 'a'))
+        result, snap = backend.accept(demote)
+        self.controller.complete(result, snap)
+        result, snap = backend.finish(demote.action_id)
+        second, = self.controller.complete(result, snap)
+        self.assertEqual((second.kind, second.session_id), ('prefetch', 'b'))
+        result, snap = backend.accept(second)
+        self.controller.complete(result, snap)
+        result, snap = backend.finish(second.action_id)
+        self.assertEqual(self.controller.complete(result, snap), [])
+        self.assertEqual(backend.caches['b', 0].tiers, {'cpu', 'gpu'})
+
+    def test_foreground_pressure_can_still_cancel_background_prefetch(self):
+        backend = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
+        self.controller.observe(backend.snapshot())
+        prefetch, = self.controller.handle(self.event('typing'))
+        result, snap = backend.accept(prefetch)
+        self.controller.complete(result, snap)
+        cancel, = self.controller.pressure('gpu', 100)
+        self.assertEqual((cancel.kind, cancel.cancels_action_id), ('cancel', prefetch.action_id))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+
     def test_cancellation_does_not_refund_until_backend_confirms(self):
         b = FakeBackend(gpu_bytes=100, cpu_bytes=100, caches=[cache()])
         self.controller.observe(b.snapshot())

@@ -73,7 +73,11 @@ demote if away, or p * CPU_restore < H * M * T
 ```
 
 GPU-pressure victims use lowest decayed probability, then oldest use and session
-ID. CPU/SSD pressure uses oldest use. The first idle check is after eight seconds;
+ID. Waiting background prefetches use highest decayed probability, with session
+ID breaking ties. An issued prefetch keeps its GPU reservation against other
+background intents. A waiting prefetch can displace a resident prefix only at a
+strictly higher probability. Foreground pressure can still cancel a prefetch.
+CPU/SSD pressure uses oldest use. The first idle check is after eight seconds;
 retained entries are reconsidered after the horizon. Both activity and lifecycle
 are retained separately, while the heuristic uses the latest observed signal to
 preserve the original model. A learned joint estimator is not implemented.

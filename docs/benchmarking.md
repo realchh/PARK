@@ -3,10 +3,10 @@
 Detailed protocols, environment setup, and commands for PARK's existing harnesses.
 For current status and next work, start with the [project README](../README.md).
 For the chronological experiment record, use the
-[characterization notebook](../notebook/PARK_characterization_plan.ipynb).
+[characterization notebook](../notebooks/PARK_characterization_plan.ipynb).
 
-**Recorded state, 2026-12-05:** extended repeated characterization is complete;
-the checked-in logical replay still uses the original 1K–16K costs. Commands
+**Recorded state, 2026-12-11.** Extended repeated characterization is complete,
+and logical replay supports legacy, extended native, and YaRN profiles. Commands
 below reproduce experiments; they are not a list of unfinished collection tasks.
 Existing result directories are preserved and rejected by new runs. Replace
 example output paths with fresh paths, or resume an identical suite explicitly.
@@ -156,7 +156,7 @@ For the current FP16 KV layout, 131,072 / 524,288 / 1,048,576 tokens occupy
 activations, attention workspaces, and temporary cache copies require additional
 memory at every size. Longer-context support and GPU fit are separate constraints.
 Restoration, demotion, and asynchronous-prefetch sweeps have now completed at
-the supported extended sizes. Integrating their costs into policy replay remains next.
+the supported extended sizes. The policy replay can use both extended configurations.
 
 ### Extended benchmark suite
 
@@ -334,7 +334,7 @@ for CPU prefetch and 9.234 seconds for disk prefetch. Advance warning hides
 restoration latency but consumes GPU capacity; these isolated tests do not
 establish behavior under concurrent load.
 
-The [results notebook](../notebook/PARK_characterization_plan.ipynb) contains the
+The [results notebook](../notebooks/PARK_characterization_plan.ipynb) contains the
 full native/YaRN comparison, validation counts, interpretation, and a reproducible
 analysis cell generating [inference summaries](../results/extended-full-01/inference_summary.csv),
 [prefetch summaries](../results/extended-full-01/prefetch_summary.csv), and a
@@ -588,6 +588,73 @@ as input prefill, ignore shrinks, clamp long contexts, or present a scaled trace
 the original workload. The current playground loader needs an adapter and explicit
 workload/calibration choices before full replay.
 
+## Stock vLLM prefix-reuse baseline
+
+The [two-hour stock run](../results/vllm-stock-prefix-2h-01/metadata.json) used
+vLLM 0.15.1 and PyTorch 2.9.1+cu129 in a separate environment. The runner uses
+the cached Qwen2.5-Coder-7B snapshot at revision
+`0396a76181e127dfc13e5c5ec48a8cee09938b02` by default. Use `--snapshot` if it is
+stored elsewhere. Serve the same snapshot and vLLM version when comparing the
+stock result with PARK.
+
+With the stock vLLM environment installed, run from the repository root:
+
+```bash
+.venv/bin/python benchmarks/run_vllm_prefix.py \
+  --vllm-python /path/to/vllm-env/bin/python \
+  --gpu-index 0 --gpu-uuid GPU-eba7f2b5-213d-9274-b5e1-62642459c7dc \
+  --duration-hours 2 --output results/vllm-stock-prefix-2h-new
+```
+
+Use the target machine's GPU index and UUID. On the benchmark host, the run
+also passed `--nvml-dir` pointing to a temporary library matching the loaded
+NVIDIA driver. The [run metadata](../results/vllm-stock-prefix-2h-01/metadata.json)
+records that path and the complete server command. The runner starts and stops
+a loopback vLLM server. Start it in a `tmux` session for an unattended run.
+
+`progress.json` updates every 30 seconds while measuring. `pairs.jsonl` saves
+each completed pair with client-observed first-token time, full-response time,
+and cached-token counts. `summary.csv` counts measured pairs, validated pairs,
+and full prefix hits. It reports p50/p95 TTFT using validated pairs. Percentile
+cells are blank for a prefix length with zero valid pairs. Warm-up pairs are
+stored separately. The [two-request client](../benchmarks/bench_vllm_prefix.py)
+can also check one shared prefix against an existing local `/v1/completions`
+endpoint.
+
+### Real-time stock vLLM replay
+
+The multi-session serving smoke uses a 10-minute window with repeated requests
+within the 16K cap. Start the stock vLLM server with the settings in the run
+metadata above, then start the [PARK receiver](controller.md#quick-checks) for
+signal logging on port 8765. Run from the repository root:
+
+```bash
+.venv/bin/python benchmarks/run_replay.py \
+  --events data/events/events_q0.5_best_shrink1.csv.zip \
+  --cap 16384 --start 9463666.984 --hours 0.1666666667 --speed 1 --stream \
+  --vllm-url http://127.0.0.1:18080/v1/completions \
+  --out results/vllm-trace-smoke-new
+```
+
+Add `--dry-run` to preview the 14 requests, 8 sessions, and 17 signals. In
+streaming mode, `ttft_ms` runs from the request send to the first generated
+token ID. `latency_ms` covers the whole stream and `returned_token_ids` reports
+how many completion IDs were available to extend the session history. The
+generator records truncated streams and missing token IDs or usage as request
+errors. Histories start empty at the window boundary and grow within the window.
+
+The [recorded smoke](../results/vllm-stock-trace-01/summary.json) finished in
+592.6 seconds at 1×. All 14 requests recorded TTFT and returned the expected
+completion token IDs. All 17 signals were delivered. Six requests reported a
+positive GPU prefix hit, totaling 28,032 cached prompt tokens out of 111,202.
+Median TTFT was **599 ms** and p95 was **5,082 ms**. The 14-sample percentiles
+describe this specific window, including queueing during clustered arrivals.
+
+The [request log](../results/vllm-stock-trace-01/requests.jsonl) contains the
+per-request cache and latency measurements. The [receiver status](../results/vllm-stock-trace-01/receiver-status.json)
+records zero pending cache actions. The [run metadata](../results/vllm-stock-trace-01/metadata.json)
+captures the server configuration and source fingerprints.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training
@@ -624,9 +691,13 @@ token identity or PARK cache hits, and is not used by the current replay.
 variable-input prefill and decode are omitted. A lost-prefix recomputation curve
 is approximated by measured full-recompute minus GPU-hit latency at the benchmark's
 fixed 256-token suffix. CPU/disk restore uses the measured asynchronous zero-lead
-signal-to-ready median. Costs interpolate between measured prefix sizes; below 1K
-they interpolate to an explicit zero-cost anchor, and above 16K they fail rather
-than extrapolate. Below-1K lookup counts and all calibration hashes are recorded.
+signal-to-ready median. Use `--profile legacy` (default) through 16,384 tokens,
+`--profile native` through 32,512, or `--profile yarn-128k` through 130,816. Both
+native profiles use 1,024 tokens as their lowest measured point.
+YaRN starts at 16,384 and uses only YaRN measurements. The replay interpolates
+between measured points and uses a modeled zero-cost anchor for shorter sizes.
+It rejects lookups past the calibration maximum. Metadata records how often the
+zero-anchor segment was used and records input hashes for all calibration files.
 Percentiles summarize deterministic replay outputs, not hardware runtime uncertainty.
 
 The default seeded split holds out entire sessions: 45 training / 105 evaluation

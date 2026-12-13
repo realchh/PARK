@@ -1,0 +1,242 @@
+{
+  "status": "complete",
+  "started_utc": "2026-12-11T17:06:44.345580+00:00",
+  "arguments": {
+    "input": "data/events/events_q0.5_best_shrink1.csv.zip",
+    "calibration_root": "results",
+    "profile": "yarn-128k",
+    "output": "results/tier-pressure-yarn-cpu4-ssd4-detail-01",
+    "reuse_assumption": "size-upper-bound",
+    "max_tokens": 130816,
+    "max_sessions": 200,
+    "seed": 42,
+    "train_fraction": 0.3,
+    "gpu_mib": 8192.0,
+    "cpu_mib": 4096.0,
+    "ssd_mib": 4096.0,
+    "ttl_grid": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "holding_price": 0.0005,
+    "ignore_closed": false,
+    "dry_run": false
+  },
+  "harness_sha256": "6a66473ae2943d5f29fe6a31b72d86d7cfad5b88e9a0e82e22e016c0166be37a",
+  "calibration_loader_sha256": "81f7ee3a19883ee0b0e48b9b5fbc5726e7283c1fd15a4f0ac9dc71db8ac5bcea",
+  "calibration_sources": {
+    "extended-full-01": {
+      "metadata.json": "b4e8b72756cd344591ca893425ba4e70051bb1fa6130016938bb86e814c54a33"
+    },
+    "extended-full-01/yarn-128k-16384-inference": {
+      "metadata.json": "2247685ff5211a1493f821b00ad63dbc6c9da99738623daac6d1a33318363a34",
+      "summary.json": "92007942d5684f9e5e5ac014e4bafb31ac1f127055ca7aaa65beb6a43afe73f4",
+      "preparation.json": "58c3c287f70b55f2e3b279046b8f514a1c8926a6da94330a85087c3c9db54d59"
+    },
+    "extended-full-01/yarn-128k-16384-prefetch": {
+      "metadata.json": "44bc6b866a1701208fa3ae7962c90677bff6b7333fd69037046c806885727f41",
+      "summary.csv": "21974d490765533de0956aed223f0f058259a37fb0715894a7b20dc759736837"
+    },
+    "extended-full-01/yarn-128k-16384-demotion": {
+      "metadata.json": "413f410119e8ae25d3fb99267061b2ce3b7421787d885bf670cb1de98d0e5549",
+      "summary.csv": "bccd021892883b1c8a4d3736aa8a8f4cea4279d07d45069c9616f12e566a94be"
+    },
+    "extended-full-01/yarn-128k-16384-demotion/workers/16384-copy_reused-0": {
+      "metadata.json": "eb4bbcc049d5a2e4c2437a09e3e57c05e8c1ac2ea9109440fa2b25ffab4d5a13"
+    },
+    "extended-full-01/yarn-128k-16384-demotion/workers/16384-copy_reused-1": {
+      "metadata.json": "bf78169cd81ae707db55c17abbac55fcbf9ac5c0f447f10d3f911174f34bc5be"
+    },
+    "extended-full-01/yarn-128k-16384-demotion/workers/16384-copy_reused-2": {
+      "metadata.json": "e0b7ed459acc42d1d9ebd9085f6e44f0ff479def25ea74c8981b03a5f59f112b"
+    },
+    "extended-full-01/yarn-128k-16384-demotion/workers/16384-copy_reused-3": {
+      "metadata.json": "b3ac7a5debc4d402a79071b626770be027f413417c499635223852d8d78deb97"
+    },
+    "extended-full-01/yarn-128k-16384-demotion/workers/16384-copy_reused-4": {
+      "metadata.json": "38c1dea57d67287ea45c41da27972cf1307fa745e147f8215d671165a73a0f8b"
+    },
+    "extended-full-01/yarn-128k-32512-inference": {
+      "metadata.json": "12406ae8c15ae8dcd22ba9c06bbe3ce3af3112ce4a8da25f79496c806869020b",
+      "summary.json": "805b5a391e1059a66c53d0ab4563db95e98afb1813f4fff3f254c1ffca95b2a3",
+      "preparation.json": "d5a3fa6f34243c8ad26400a3d1e72e0be92e960cd6e3cb0a0ad0d45d32c04082"
+    },
+    "extended-full-01/yarn-128k-32512-prefetch": {
+      "metadata.json": "6b38701c7e1e780bbf58d206af9a3bbaed2d9db1a8c74355a04b312d3f40e2e7",
+      "summary.csv": "7d208ce69744357c7f3033e95de05eda6a4172be93c55122ff290591725d2423"
+    },
+    "extended-full-01/yarn-128k-32512-demotion": {
+      "metadata.json": "b1129a000026c7a8cf5222f8d181b92b227f54b6b3d40009f01561ce008aa90b",
+      "summary.csv": "aae56457106aa2e8ee97ff50fd93e81a5f417cf50964e9f6fd166c2e33562af0"
+    },
+    "extended-full-01/yarn-128k-32512-demotion/workers/32512-copy_reused-0": {
+      "metadata.json": "0bc3d22ccf2206fa5b1e526f849bfe2c2746f874d8d646ac3ad4d287784fe326"
+    },
+    "extended-full-01/yarn-128k-32512-demotion/workers/32512-copy_reused-1": {
+      "metadata.json": "c061dcd61ddfb86bacb4bd696496f942c87f6b68b9edb94e938ca9c5f69168b2"
+    },
+    "extended-full-01/yarn-128k-32512-demotion/workers/32512-copy_reused-2": {
+      "metadata.json": "5fa15333c5869a563951f8499eea2122fb3af9e9e8669d7eb330d97ed77080d1"
+    },
+    "extended-full-01/yarn-128k-32512-demotion/workers/32512-copy_reused-3": {
+      "metadata.json": "e1b48a6291441f134c515bb13ea054a4d2343c424005bc253a6e4ae3f1015a7e"
+    },
+    "extended-full-01/yarn-128k-32512-demotion/workers/32512-copy_reused-4": {
+      "metadata.json": "72b59e9d6c77e5e710be3fc42457ac30bb64f0454ffbeaa6589aa6978b8e790f"
+    },
+    "extended-full-01/yarn-128k-49152-inference": {
+      "metadata.json": "416e91d5023648cf22b51167b2ff87c72dab372bee82105363a4dc02b5ba1e42",
+      "summary.json": "9a32da3758331dfa6167330b299f0fb18556dbc53ea2e2639529fbdc4f2a11df",
+      "preparation.json": "36a7d3e13c12d9ba0709b1e0fd9e6ff3053669a30d6fd079372dee66a1e04659"
+    },
+    "extended-full-01/yarn-128k-49152-prefetch": {
+      "metadata.json": "114ee85ffd42468326eed09c8bd475f3abe65de0d68ebe428dfa5fe743227e92",
+      "summary.csv": "44497935c9d006c6e65d820fcfbc873577a5d0b868ad2ece29ac5243ea0330a3"
+    },
+    "extended-full-01/yarn-128k-49152-demotion": {
+      "metadata.json": "56b66374c0ca8777241b737ea96437a523badea3f53f1750a55f07a55be46118",
+      "summary.csv": "a4ddca87f4ed55485ec3cf7be6b8d903f6f0ebcca041b3fc5dc989be822295c2"
+    },
+    "extended-full-01/yarn-128k-49152-demotion/workers/49152-copy_reused-0": {
+      "metadata.json": "608b21b37fb210931b24696d4c380ab1fcbec04710e9e3b12738a5cbea0c8b41"
+    },
+    "extended-full-01/yarn-128k-49152-demotion/workers/49152-copy_reused-1": {
+      "metadata.json": "b991826774aec455a2131be3c46e6283261cd4f3a1a1f3f87fd7e736a624a4d2"
+    },
+    "extended-full-01/yarn-128k-49152-demotion/workers/49152-copy_reused-2": {
+      "metadata.json": "be5e27670d72e90b88998acf1975e33379140aa718d163e6df361e326ea146c4"
+    },
+    "extended-full-01/yarn-128k-49152-demotion/workers/49152-copy_reused-3": {
+      "metadata.json": "054632749869cc4f0e9603697abd2efc3c3f823e627e139c9389a1a750081cf4"
+    },
+    "extended-full-01/yarn-128k-49152-demotion/workers/49152-copy_reused-4": {
+      "metadata.json": "664f9557bc9136205f5f37edc7c1706a589727fbe0536c25f5b7128f6448cb5f"
+    },
+    "extended-full-01/yarn-128k-65536-inference": {
+      "metadata.json": "e730f7dfaadeab185eedce2cad0bb3cb270dff588f6a4104ff72fe6c1e030990",
+      "summary.json": "92538bcddcdaa240eb676df572b0dab8eaa31841ee7279ac9f8ebeaa6fadd538",
+      "preparation.json": "399aadcb29f8d9d9f3edbacada461b1568eab807dd9e5b747e1fa26609bf5bca"
+    },
+    "extended-full-01/yarn-128k-65536-prefetch": {
+      "metadata.json": "0d49b47be392182927121faff9b8f149412c98b35e3254cbe70391fa194547f6",
+      "summary.csv": "eb6cfbc478f40875787d210983f74e905cf4002c2f943285af8ddb4fabda5c52"
+    },
+    "extended-full-01/yarn-128k-65536-demotion": {
+      "metadata.json": "56fa01fa92bdb7850c943696c024bdf859edfb928379a72e9ebf1db7691eace6",
+      "summary.csv": "2f0c39b0ec39c18a954cf0bc933472e66c5a77fcecb891b08609e36795ec4e27"
+    },
+    "extended-full-01/yarn-128k-65536-demotion/workers/65536-copy_reused-0": {
+      "metadata.json": "83828e95358517c5102de29a45a001907be01a43236732b5b07672310b12ed63"
+    },
+    "extended-full-01/yarn-128k-65536-demotion/workers/65536-copy_reused-1": {
+      "metadata.json": "425fbdaa88ef1aafb0b700562e6ab533b3a5d4f6e3da6cd1a232bf0375b0c727"
+    },
+    "extended-full-01/yarn-128k-65536-demotion/workers/65536-copy_reused-2": {
+      "metadata.json": "77700bc81eceef7a2610a5bef6c57e40bcff305833a60de6d4075be144e200d9"
+    },
+    "extended-full-01/yarn-128k-65536-demotion/workers/65536-copy_reused-3": {
+      "metadata.json": "ff6ad4c252c5a549c53369a753a48af672b2a736a0d34648d58819a345a33f86"
+    },
+    "extended-full-01/yarn-128k-65536-demotion/workers/65536-copy_reused-4": {
+      "metadata.json": "279ba98031b5cef82002b825501c182b58bc1466211be970cbefbae7e55e1c42"
+    },
+    "extended-full-01/yarn-128k-98304-inference": {
+      "metadata.json": "1690183b94daaa6c87a3703608aab482bf0ba02df9567f83dbde3f006d973a55",
+      "summary.json": "9af410cb571902e5d237c4296a51cd111e306bb7dd632f1d713a9004b7175365",
+      "preparation.json": "5c29225c79c72d3e6665eab84177976928e51f91f3fb6e1762e9be944f54f10f"
+    },
+    "extended-full-01/yarn-128k-98304-prefetch": {
+      "metadata.json": "f2f8505829e46052c81b71c20fea60cbb4cb3c8554d60930140f5ebe9a412931",
+      "summary.csv": "31d87ab521a0a3d419559f3471b5005762790ef1ca72ef4c5687ed4481d83bba"
+    },
+    "extended-full-01/yarn-128k-98304-demotion": {
+      "metadata.json": "4c199003ccb6d115ad537246984008bcbdc9b39ad6605cb5f09af87d0cabb46d",
+      "summary.csv": "cf4fc6c433d49cf97a88f3f2423f794f029a5cab5ca4ceac19b5d8f96de1d6ff"
+    },
+    "extended-full-01/yarn-128k-98304-demotion/workers/98304-copy_reused-0": {
+      "metadata.json": "98793e35993b2936b789c3f71c63f5c2a77f3724d185bb81ae0fd8adac0dc3fc"
+    },
+    "extended-full-01/yarn-128k-98304-demotion/workers/98304-copy_reused-1": {
+      "metadata.json": "5951045cdd1ba0b4839b03b18f543a148ab17d2426770771da87e4cb50588cdc"
+    },
+    "extended-full-01/yarn-128k-98304-demotion/workers/98304-copy_reused-2": {
+      "metadata.json": "a8ef0b1a79f1900da55f9114bc5a819c7c41db82a2341942ee80e1c797634acb"
+    },
+    "extended-full-01/yarn-128k-98304-demotion/workers/98304-copy_reused-3": {
+      "metadata.json": "e87e70e48cd8515b6d80bf312bc96335702416cff7531b050a1d3e8a92ef1ef8"
+    },
+    "extended-full-01/yarn-128k-98304-demotion/workers/98304-copy_reused-4": {
+      "metadata.json": "80c41bd9ff373bbfd040ea01e35d3e0859d26ccd61871603716275bbc04a87ea"
+    },
+    "extended-full-01/yarn-128k-130816-inference": {
+      "metadata.json": "5b5231aeaf514b5ecf998eddf186caea9d67f7657e9fd57035ac88a1c35d980c",
+      "summary.json": "e2c2526c6093c00beb6c66317c11e329f6d38d41eef5fb845625db63f3b9e2ba",
+      "preparation.json": "a4c93c0b29d345cddcb8c554ecd0a0da556a7e4af8cd0c03039a5bc8864679f4"
+    },
+    "extended-full-01/yarn-128k-130816-prefetch": {
+      "metadata.json": "6fe71ee71bbaceb3c426d278c7b91ad467bca81ec07cd85c21485c7a3c1e4d9f",
+      "summary.csv": "e088977ac5a86e88d015b42a1be23c80c12c8f5d0af10e30f7d15839b76bd39b"
+    },
+    "extended-full-01/yarn-128k-130816-demotion": {
+      "metadata.json": "1b50c12c4232b9541a6199a94f667c68cb992cb150490f2015ee72b14388120e",
+      "summary.csv": "c77630d7255b8186814cf9acdd78731216130551dabd4000246f7cfc3ce950c5"
+    },
+    "extended-full-01/yarn-128k-130816-demotion/workers/130816-copy_reused-0": {
+      "metadata.json": "02e24b0eed2381281a9b0018604445ec65f2b0251947bfc393b13a6d032ec95c"
+    },
+    "extended-full-01/yarn-128k-130816-demotion/workers/130816-copy_reused-1": {
+      "metadata.json": "7e68b8f62f43cab8196bcbbe6fc6961f9ee3f6740e54616877974ba6d47cf334"
+    },
+    "extended-full-01/yarn-128k-130816-demotion/workers/130816-copy_reused-2": {
+      "metadata.json": "5b15ad9fe5c842380dcb03cc85b4ebc599cbd6ee806e0021a6d5b7917540c60e"
+    },
+    "extended-full-01/yarn-128k-130816-demotion/workers/130816-copy_reused-3": {
+      "metadata.json": "37bb41664e94ba30a2409e385d8db9fbd296f2a20513e81c7726043c5829e509"
+    },
+    "extended-full-01/yarn-128k-130816-demotion/workers/130816-copy_reused-4": {
+      "metadata.json": "45c7279a6334a4c8c447cdca76397b39af3519eb078eb736de929703d4c99c1d"
+    }
+  },
+  "model": "Qwen/Qwen2.5-Coder-7B",
+  "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+  "calibration_profile": "yarn-128k",
+  "first_measured_tokens": {
+    "recompute": 16384,
+    "cpu": 16384,
+    "disk": 16384,
+    "demote": 16384,
+    "write": 16384
+  },
+  "mib_per_token": 0.0546875,
+  "limitations": [
+    "Logical size-based reuse upper bound; no verified token identity.",
+    "Shrink/input-drop/accounting anomalies conservatively invalidate all reuse.",
+    "Input/output token counts are source-model units, treated as Qwen-equivalent in this pilot.",
+    "Extra prefix-recovery proxy only; variable new-input prefill and decode omitted.",
+    "Cache changes occur at request timestamps; generated outputs become resident immediately.",
+    "Demotion/write delays are recorded, not simulated as pending transfers or request stalls.",
+    "No compute queues, link contention, shared prefixes, or production block allocator.",
+    "Pooled pinned memory assumed; SSD write costs have only setup calibration samples.",
+    "Piecewise-linear interpolation, with a modeled zero-cost anchor below the first measured point.",
+    "Complete bounded-session selection is a biased pilot, not representative of the full dataset.",
+    "Close hints shared across policies unless globally disabled; PARK ablation omits other signals.",
+    "Pending prefetch has double residency; cancellation charges full nominal transfer volume."
+  ],
+  "chosen_ttl_s": 64,
+  "tuning_objective": "training total extra recovery ms + holding_price * GPU MiB-seconds",
+  "calibration_lookup_calls": {
+    "demote": 1350,
+    "cpu": 4790,
+    "write": 274,
+    "recompute": 199,
+    "disk": 32
+  },
+  "zero_anchor_interpolations": {
+    "demote": 103,
+    "cpu": 367,
+    "write": 4
+  },
+  "finished_utc": "2026-12-11T17:06:46.604123+00:00"
+}

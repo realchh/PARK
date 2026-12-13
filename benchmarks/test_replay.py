@@ -1,9 +1,12 @@
 import csv
+import json
 import tempfile
 from pathlib import Path
 import unittest
 
 from replay_events import Config, Costs, Event, Replay, prepare
+from replay_calibration import extended_points
+from stress_typing import Scenario, measure, perturb
 
 
 class TinyCosts:
@@ -14,6 +17,78 @@ class TinyCosts:
 
 
 class ReplayTests(unittest.TestCase):
+    def test_stress_summary_distinguishes_ssd_restore_from_lost_prefix_recompute(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
+                  Event(2, 'request', 'a', 2, 100, 0, 100, 100),
+                  Event(3, 'closed', 'a', 3), Event(4, 'request', 'a', 4, 100, 0, 100, 100)]
+        result = measure(events, TinyCosts(), Config(gpu_mib=1, cpu_mib=0, ssd_mib=1),
+                         'park', (0, 4))
+        self.assertEqual(result['restore_ssd_requests'], 1)
+        self.assertEqual(result['recompute_lost_prefix_requests'], 1)
+        self.assertEqual(result['restore_ssd_total_ms'], 50)
+        self.assertEqual(result['recompute_lost_prefix_total_ms'], 100)
+        self.assertEqual(result['total_extra_recovery_ms'], 150)
+
+    def test_extended_profiles_keep_contexts_and_measured_bounds_separate(self):
+        root = Path(__file__).resolve().parents[1] / 'results'
+        legacy, native, yarn = (Costs(root, profile) for profile in ('legacy', 'native', 'yarn-128k'))
+        self.assertEqual((legacy.max_tokens, native.max_tokens, yarn.max_tokens), (16384, 32512, 130816))
+        self.assertEqual(native.get('cpu', 4096), legacy.get('cpu', 4096))
+        self.assertTrue(all(n.startswith('extended-full-01') for n in yarn.sources))
+        self.assertEqual(yarn.first_measured_tokens['cpu'], 16384)
+        self.assertAlmostEqual(yarn.get('cpu', 8192), yarn.get('cpu', 16384) / 2)
+        self.assertEqual(yarn.origin_interpolations['cpu'], 1)
+        with self.assertRaisesRegex(ValueError, 'no extrapolation'):
+            yarn.get('recompute', 130817)
+
+    def test_extended_loader_rejects_wrong_context_metadata(self):
+        source = Path(__file__).resolve().parents[1] / 'results' / 'extended-full-01'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            suite = root / source.name
+            job = 'yarn-128k-16384-inference'
+            (suite / job).mkdir(parents=True)
+            (suite / 'metadata.json').write_bytes((source / 'metadata.json').read_bytes())
+            meta = json.loads((source / job / 'metadata.json').read_text())
+            meta['arguments']['context'] = 'native'
+            (suite / job / 'metadata.json').write_text(json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, 'Context or prefix mismatch'):
+                extended_points(root, 'yarn-128k')
+
+    def test_typing_expiry_demotes_unused_ready_cache_and_never_expires_a_later_request(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
+                  Event(2, 'typing', 'a', 2), Event(4, 'request', 'a', 3, 100, 0, 100, 100),
+                  Event(5, 'away', 'a', 4), Event(6, 'typing', 'a', 5),
+                  Event(6.1, 'request', 'a', 6, 100, 0, 100, 100),
+                  Event(8, 'request', 'a', 7, 100, 0, 100, 100)]
+        config = Config(gpu_mib=2, cpu_mib=2, holding_price=0, typing_expiry_s=1)
+        replay = Replay(TinyCosts(), config, 'park').run(events)
+        self.assertEqual([r['prefix_outcome'] for r in replay.requests[1:]],
+                         ['restore_cpu', 'gpu_hit', 'gpu_hit'])
+        self.assertEqual(replay.metrics['prefetch_wasted'], 1)
+        self.assertEqual(replay.counts['wasted_ready_prefetch_mib'], 1.)
+
+    def test_discard_while_in_flight_releases_reservation_and_ignores_stale_completion(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
+                  Event(2, 'typing', 'a', 2), Event(2.001, 'typing_discarded', 'a', 3),
+                  Event(3, 'request', 'a', 4, 100, 0, 100, 100)]
+        replay = Replay(TinyCosts(), Config(gpu_mib=1, cpu_mib=1, holding_price=0), 'park').run(events)
+        self.assertEqual(replay.requests[-1]['prefix_outcome'], 'restore_cpu')
+        self.assertAlmostEqual(replay.prefetch_gpu_mib_seconds, .001)
+        self.assertEqual(replay.counts['cancelled_prefetch_payload_mib'], 1.)
+        self.assertEqual(replay.counts['wasted_ready_prefetch_mib'], 0.)
+
+    def test_perturbation_preserves_requests_and_other_signals(self):
+        events = [Event(0, 'request', 'a', 0, 100, 0, 100), Event(1, 'away', 'a', 1),
+                  Event(70, 'typing', 'a', 2), Event(75, 'request', 'a', 3, 100, 0, 100, 100)]
+        altered, counts = perturb(events, Scenario('mixed', delay_s=10, extra_fraction=1,
+                                                   report_discard=True), 11)
+        self.assertEqual((counts['too_late'], counts['injected'], counts['discard_events']), (1, 1, 1))
+        self.assertEqual([e for e in altered if e.kind in ('request', 'away')],
+                         [events[0], events[1], events[-1]])
+        self.assertGreaterEqual(events[-1].time - altered[2].time, 60)
+        self.assertAlmostEqual(altered[3].time - altered[2].time, 2)
+
     def test_curves_interpolate_but_do_not_extrapolate(self):
         c=Costs.__new__(Costs)
         from collections import Counter

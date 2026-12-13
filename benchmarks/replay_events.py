@@ -24,6 +24,11 @@ import sys
 from audit_events import event_rows, integer
 from characterize import quantile
 from characterize_demotion import save_csv, save_json
+from replay_calibration import PROFILES, extended_points
+
+# Support direct script execution from outside the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from park.policy import HeuristicConfig, ParkHeuristic
 
 
 @dataclass(frozen=True)
@@ -120,10 +125,36 @@ def prepare(path, max_tokens, max_sessions, seed, train_fraction):
 
 
 class Costs:
-    def __init__(self, root):
+    def __init__(self, root, profile='legacy'):
+        if profile not in PROFILES:
+            raise ValueError(f'Unknown calibration profile: {profile}')
+        self.profile = profile
         self.curves, self.sources = {}, {}
         self.calls = Counter()
         self.origin_interpolations = Counter()
+        if profile in ('legacy', 'native'):
+            base = self._load_legacy(root)
+        else:
+            base = None
+        if profile != 'legacy':
+            vertices, sources, base = extended_points(root, profile, base)
+            for name, values in vertices.items():
+                prior = dict(self.curves.get(name, [])[1:])
+                if prior.keys() & values.keys():
+                    raise ValueError(f'Duplicate measured calibration points: {name}')
+                self.add(name, {**prior, **values})
+            self.sources.update(sources)
+        self.model = base['arguments']['model']
+        self.revision = base['model_commit']
+        cfg = base['model_config']
+        if base['arguments']['dtype'] not in ['float16', 'bfloat16']:
+            raise ValueError('KV size model requires FP16/BF16 calibration.')
+        self.mib_per_token = (2 * cfg['num_hidden_layers'] * cfg['num_key_value_heads'] *
+                              (cfg['hidden_size']//cfg['num_attention_heads']) * 2 / 2**20)
+        self.max_tokens = min(points[-1][0] for points in self.curves.values())
+        self.first_measured_tokens = {name: points[1][0] for name, points in self.curves.items()}
+
+    def _load_legacy(self, root):
         metas = {}
         for name in ['cpu-gpu-01', 'disk-fadvise-01', 'demotion-01', 'prefetch-cpu-01', 'prefetch-disk-01']:
             p = root/name
@@ -134,21 +165,14 @@ class Costs:
             files = ['metadata.json', 'summary.csv']
             self.sources[name] = {f: hashlib.sha256((p/f).read_bytes()).hexdigest() for f in files}
         base = metas['cpu-gpu-01']
-        self.model = base['arguments']['model']
-        self.revision = base['model_commit']
         uuid = base['selected_gpu']['uuid']
         for name, meta in metas.items():
             other_uuid = (meta.get('selected_gpu') or meta.get('gpu'))['uuid']
             if other_uuid != uuid or meta['arguments'].get('dtype') != base['arguments']['dtype']:
                 raise ValueError(f'GPU/dtype calibration mismatch: {name}')
             revision = meta.get('model_commit', meta['arguments'].get('revision'))
-            if revision != self.revision:
+            if revision != base['model_commit']:
                 raise ValueError(f'Model revision mismatch: {name}')
-        cfg = base['model_config']
-        if base['arguments']['dtype'] not in ['float16','bfloat16']:
-            raise ValueError('KV size model requires FP16/BF16 calibration.')
-        self.mib_per_token = (2 * cfg['num_hidden_layers'] * cfg['num_key_value_heads'] *
-                              (cfg['hidden_size']//cfg['num_attention_heads']) * 2 / 2**20)
         with (root/'cpu-gpu-01'/'summary.csv').open() as f:
             rows = {(int(r['prefix_tokens']), r['mode']): r for r in csv.DictReader(f)}
         lengths = sorted(n for n, mode in rows if mode == 'gpu')
@@ -171,7 +195,7 @@ class Costs:
             if r['mode']=='disk':
                 writes[r['prefix_tokens']].append(r['disk_write_fsync_ms'])
         self.add('write', {n: statistics.median(v) for n,v in writes.items()})
-        self.max_tokens = min(points[-1][0] for points in self.curves.values())
+        return base
 
     def add(self, name, values):
         if not values or any(not math.isfinite(v) or v < 0 for v in values.values()):
@@ -204,6 +228,7 @@ class Config:
     horizon_s: float = 30
     idle_s: float = 8
     closed_shared: bool = True
+    typing_expiry_s: float | None = None
 
 
 @dataclass
@@ -219,11 +244,14 @@ class Cache:
     generation: int = 0
     maintenance: int = 0
     prefetched: bool = False
+    typing_generation: int = 0
 
 
 class Replay:
     def __init__(self, costs, config, policy):
         self.costs, self.cfg, self.policy = costs, config, policy
+        self.heuristic = ParkHeuristic(HeuristicConfig(holding_price=config.holding_price,
+                                                      horizon_s=config.horizon_s, idle_s=config.idle_s))
         self.cache = {}
         self.now = 0.
         self.area = Counter()
@@ -233,6 +261,7 @@ class Replay:
         self.queue = []
         self.sequence = 0
         self.protected = None
+        self.prefetch_gpu_mib_seconds = 0.
         self.requests, self.actions = [], []
 
     def size(self, c):
@@ -249,6 +278,8 @@ class Replay:
             used = self.usage(tier)
             self.area[tier] += used*(t-self.now)
             self.peak[tier] = max(self.peak[tier],used)
+        self.prefetch_gpu_mib_seconds += sum(self.size(c) for c in self.cache.values()
+                                             if c.prefetched) * (t-self.now)
         self.now = t
 
     def log(self, action, c, reason=''):
@@ -259,20 +290,32 @@ class Replay:
         heapq.heappush(self.queue,(t,self.sequence,action,c.sid,marker))
 
     def probability(self, c):
-        p = {'typing':.9,'away':.03,'awaiting':.28,'agent_tool':.7,'idle':.13}.get(c.state,.13)
-        return p*math.exp(-max(0.,self.now-c.signal_at)/180.)
+        return self.heuristic.probability(c.state, c.signal_at, self.now)
 
     def consume_prefetch(self, c, used=False):
         if c.prefetched:
             self.counts['prefetch_used' if used else 'prefetch_wasted'] += 1
+            if not used:
+                key = 'cancelled_prefetch_payload_mib' if c.pending is not None else 'wasted_ready_prefetch_mib'
+                self.counts[key] += self.size(c)
             c.prefetched = False
 
     def cancel(self, c):
         if c.pending is not None:
+            self.consume_prefetch(c)
             c.pending = None
             c.version += 1
             self.counts['prefetch_cancelled'] += 1
-            self.consume_prefetch(c)
+
+    def withdraw_typing(self, c, reason):
+        c.typing_generation += 1
+        if c.state == 'typing':
+            c.state, c.signal_at = 'idle', self.now
+        if c.pending is not None:
+            self.cancel(c)
+            self.log('prefetch_cancel', c, reason)
+        elif c.prefetched and c.tier == 'gpu':
+            self.demote(c, reason)
 
     def move(self, c, target, reason):
         source = c.tier
@@ -348,8 +391,7 @@ class Replay:
         if c.tier not in ['cpu','ssd'] or c.pending is not None or not c.tokens:
             return
         cost = self.costs.get('cpu' if c.tier=='cpu' else 'disk',c.tokens)
-        hold = self.cfg.holding_price*self.size(c)*self.cfg.horizon_s
-        if self.probability(c)*cost <= .18*cost+hold:
+        if not self.heuristic.should_prefetch(c.state, c.signal_at, self.now, cost, self.size(c)):
             return
         self.gpu_room(self.size(c),c.sid)
         # Making room can evict this source from CPU/SSD indirectly: recheck.
@@ -380,16 +422,18 @@ class Replay:
             self.maintenance(c)
         elif kind=='ttl' and marker==c.generation and c.tier=='gpu':
             self.demote(c,'ttl')
+        elif kind == 'typing_expiry' and marker == c.typing_generation:
+            self.withdraw_typing(c, 'typing_expired')
         elif kind=='maintenance' and marker==c.maintenance and c.tier=='gpu':
-            benefit = self.probability(c)*self.costs.get('cpu',c.tokens)
-            hold = self.cfg.holding_price*self.size(c)*self.cfg.horizon_s
-            if c.state=='away' or benefit < hold:
+            if self.heuristic.should_demote(c.state, c.signal_at, self.now,
+                                            self.costs.get('cpu',c.tokens), self.size(c)):
                 self.demote(c,'low_expected_reuse')
             else:
                 self.maintenance(c)
 
     def request(self, e):
         c = self.cache.setdefault(e.sid,Cache(e.sid))
+        c.typing_generation += 1
         if e.invalidation:
             self.cancel(c)
             self.consume_prefetch(c)
@@ -437,20 +481,29 @@ class Replay:
             self.counts['signals_before_cache'] += 1
             return
         if e.kind=='closed' and self.cfg.closed_shared:
+            c.typing_generation += 1
             self.cancel(c)
             self.consume_prefetch(c)
             self.move(c,'deleted','shared_close_hint')
+        elif self.policy == 'park' and e.kind == 'typing_discarded':
+            self.withdraw_typing(c, 'typing_discarded')
         elif self.policy=='park' and e.kind in ['typing','away','awaiting','agent_tool']:
             c.state, c.signal_at = e.kind,self.now
             if e.kind=='typing':
                 self.prefetch(c)
+                if self.cfg.typing_expiry_s is not None:
+                    c.typing_generation += 1
+                    self.schedule(self.now + self.cfg.typing_expiry_s, 'typing_expiry', c, c.typing_generation)
             elif e.kind=='away' and c.tier=='gpu':
                 self.demote(c,'away_hint')
 
-    def run(self, events):
+    def run(self, events, *, observation_window=None):
         if not events:
             raise ValueError('Empty replay split.')
-        self.now = start = events[0].time
+        start, end = observation_window or (events[0].time, events[-1].time)
+        if start > events[0].time or end < events[-1].time:
+            raise ValueError('Observation window must contain all replay events.')
+        self.now = start
         for e in events:
             while self.queue and self.queue[0][0]<=e.time:
                 item = heapq.heappop(self.queue)
@@ -462,7 +515,13 @@ class Replay:
                 if self.usage(tier)>budget+1e-6:
                     raise RuntimeError(f'Capacity invariant failed: {tier}')
                 self.peak[tier] = max(self.peak[tier],self.usage(tier))
-        duration = max(events[-1].time-start,1e-9)
+        if end > self.now:
+            while self.queue and self.queue[0][0] <= end:
+                item = heapq.heappop(self.queue)
+                self.advance(item[0])
+                self.internal(item)
+            self.advance(end)
+        duration = max(end-start,1e-9)
         values = [r['extra_recovery_proxy_ms'] for r in self.requests]
         resumed = [r['extra_recovery_proxy_ms'] for r in self.requests if r['assumed_reusable_tokens']>0]
         self.metrics = {'policy':self.policy,'requests':len(values),'resumed_requests':len(resumed),
@@ -493,9 +552,10 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--input',type=Path,default=Path('data/events/events_q0.5_best_shrink1.csv.zip'))
     p.add_argument('--calibration-root',type=Path,default=Path('results'))
+    p.add_argument('--profile', choices=PROFILES, default='legacy', help='Cost configuration for the replay.')
     p.add_argument('--output',type=Path,default=Path('results/replay-pilot-01'))
     p.add_argument('--reuse-assumption',choices=['size-upper-bound'])
-    p.add_argument('--max-tokens',type=int,default=16384)
+    p.add_argument('--max-tokens',type=int,help='Whole-session cache limit. Defaults to the selected profile maximum.')
     p.add_argument('--max-sessions',type=int,default=200,help='0 selects all eligible complete sessions.')
     p.add_argument('--seed',type=int,default=42)
     p.add_argument('--train-fraction',type=float,default=.3)
@@ -509,7 +569,7 @@ def arguments(argv=None):
     a = p.parse_args(argv)
     if not a.dry_run and a.reuse_assumption is None:
         p.error('Acknowledge the logical proxy explicitly with --reuse-assumption size-upper-bound.')
-    positive=[a.gpu_mib,a.max_tokens,*a.ttl_grid]
+    positive=[a.gpu_mib,*a.ttl_grid] + ([a.max_tokens] if a.max_tokens is not None else [])
     nonnegative=[a.cpu_mib,a.ssd_mib,a.holding_price,a.max_sessions]
     if any(not math.isfinite(x) or x<=0 for x in positive) or any(not math.isfinite(x) or x<0 for x in nonnegative):
         p.error('Invalid capacity/range/TTL/weight.')
@@ -521,14 +581,17 @@ def arguments(argv=None):
 def main(argv=None):
     a = arguments(argv)
     try:
-        costs = Costs(a.calibration_root)
+        costs = Costs(a.calibration_root, a.profile)
+        if a.max_tokens is None:
+            a.max_tokens = costs.max_tokens
         if a.max_tokens>costs.max_tokens:
             raise ValueError('Requested workload limit exceeds calibration range; extrapolation is not supported.')
         events,train,test,manifest = prepare(a.input,a.max_tokens,a.max_sessions,a.seed,a.train_fraction)
         if a.gpu_mib+1e-7<max(e.cache_tokens for e in events)*costs.mib_per_token:
             raise ValueError('GPU budget cannot hold the largest selected session; increase --gpu-mib.')
         if a.dry_run:
-            print(json.dumps({k:v for k,v in manifest.items() if not k.endswith('_sessions') or isinstance(v,int)},indent=2))
+            preview = {k:v for k,v in manifest.items() if not k.endswith('_sessions') or isinstance(v,int)}
+            print(json.dumps(dict(profile=costs.profile, first_measured_tokens=costs.first_measured_tokens, **preview),indent=2))
             print('No replay or output writes performed. Pass --reuse-assumption size-upper-bound to run.')
             return 0
         if a.output.exists():
@@ -537,7 +600,9 @@ def main(argv=None):
         metadata = {'status':'running','started_utc':datetime.now(timezone.utc).isoformat(),
                     'arguments':{k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()},
                     'harness_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    'calibration_loader_sha256':hashlib.sha256(Path(__file__).with_name('replay_calibration.py').read_bytes()).hexdigest(),
                     'calibration_sources':costs.sources,'model':costs.model,'model_revision':costs.revision,
+                    'calibration_profile':costs.profile,'first_measured_tokens':costs.first_measured_tokens,
                     'mib_per_token':costs.mib_per_token,
                     'limitations':['Logical size-based reuse upper bound; no verified token identity.',
                        'Shrink/input-drop/accounting anomalies conservatively invalidate all reuse.',
@@ -547,7 +612,7 @@ def main(argv=None):
                        'Demotion/write delays are recorded, not simulated as pending transfers or request stalls.',
                        'No compute queues, link contention, shared prefixes, or production block allocator.',
                        'Pooled pinned memory assumed; SSD write costs have only setup calibration samples.',
-                       'Piecewise-linear interpolation, with explicit zero-cost anchor below 1K; no upper extrapolation.',
+                       'Piecewise-linear interpolation, with a modeled zero-cost anchor below the first measured point.',
                        'Complete bounded-session selection is a biased pilot, not representative of the full dataset.',
                        'Close hints shared across policies unless globally disabled; PARK ablation omits other signals.',
                        'Pending prefetch has double residency; cancellation charges full nominal transfer volume.']}
@@ -587,8 +652,10 @@ def main(argv=None):
         metadata.update(status='complete',chosen_ttl_s=chosen,
                         tuning_objective='training total extra recovery ms + holding_price * GPU MiB-seconds',
                         calibration_lookup_calls=dict(costs.calls),
-                        below_1K_zero_anchor_interpolations=dict(costs.origin_interpolations),
+                        zero_anchor_interpolations=dict(costs.origin_interpolations),
                         finished_utc=datetime.now(timezone.utc).isoformat())
+        if costs.profile in ('legacy', 'native'):
+            metadata['below_1K_zero_anchor_interpolations'] = dict(costs.origin_interpolations)
         save_json(a.output/'metadata.json',metadata)
         print(json.dumps({'output':str(a.output),'chosen_ttl_s':chosen,'selected_requests':manifest['selected_requests'],
                           'evaluation_requests':results[0]['requests'],'summary':results},indent=2))

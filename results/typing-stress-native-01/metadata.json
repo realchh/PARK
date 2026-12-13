@@ -1,0 +1,422 @@
+{
+  "workload": {
+    "source": "data/events/events_q0.5_best_shrink1.csv.zip",
+    "source_sha256": "13c13bcc525eae1a0550cb7bb24ad0c8b3f70e00eda0f9386fa24fa0b3165686",
+    "selection": "complete sessions with >=2 requests and all input/post-round caches within max_tokens",
+    "max_tokens": 32512,
+    "source_sessions": 8058,
+    "source_events": 1386496,
+    "source_requests": 665453,
+    "eligible_sessions": 1232,
+    "excluded_oversize_sessions": 6497,
+    "excluded_too_short_sessions": 587,
+    "selected_sessions": 200,
+    "selected_events": 2585,
+    "selected_requests": 1193,
+    "training_sessions": 60,
+    "evaluation_sessions": 140,
+    "selected_train_sessions": [
+      "claude:07d3f9fa-afbf-0ec6-ab50-8cd6616cae73",
+      "claude:11b4c0ce-13d5-3c16-ee69-560346dc531d",
+      "claude:15076d8b-dd92-153d-cb9e-de26e3873dee",
+      "claude:21ebe5ce-48d6-d8fd-4b3b-0e41e4a4323a",
+      "claude:2908a98b-2adc-67fe-79f6-17f96f88ee42",
+      "claude:3cccd2a9-0a4a-87c3-eabb-75443c98e25a",
+      "claude:451105bb-c8af-ed86-bf59-fceadd672b96",
+      "claude:53e0fa1e-eccb-860e-db9b-b9670373a482",
+      "claude:600398d5-bcce-c9b3-1cf3-fe3faf3b67a7",
+      "claude:62d9a758-b310-1db0-e356-9360039c0b39",
+      "claude:6463a6e1-e4fd-499d-96c9-9fc2e0bf692e",
+      "claude:6f65a6a3-094e-70be-8344-6cbb938651b3",
+      "claude:70451785-963b-2ad1-4634-ae89f80122d2",
+      "claude:7574c6e5-24f4-c23c-2c36-1ea996427fdd",
+      "claude:80e7f573-8be5-3287-9466-864bcbea6dd2",
+      "claude:87370ffe-663d-2e8d-75ec-44e5849404ac",
+      "claude:87987373-6b1f-cc6c-4c43-95b59aadabe0",
+      "claude:8a95c9ac-1f89-98fd-6ad3-f99044c935c8",
+      "claude:9071ff14-7eb8-fd04-54ea-4ec1970c0178",
+      "claude:a3cd4b76-e392-fc2b-a17d-f2a188888c2a",
+      "claude:a506ebbd-17b4-06dc-f4a3-422db17dd66c",
+      "claude:a70c5108-db36-1ac0-bc17-957284724458",
+      "claude:ab7be0f7-b65a-83a8-dfc0-298661931d51",
+      "claude:ae1a20c1-8f86-c72c-516e-5bb773f5d9f1",
+      "claude:b604c26d-8a1b-1d07-c899-4d5fe3d79631",
+      "claude:b62c84c2-e320-67dc-6ac3-1006ed8ea06a",
+      "claude:b70d8340-645c-b864-f0a2-d0c9e9647a94",
+      "claude:cb5619b2-fd9d-dd7d-d84a-be60bfd1360c",
+      "claude:cd0fc067-1a6f-fb28-4a6f-ff0328f6e1bb",
+      "claude:d26226ee-182e-d14c-a026-a2ab7c43c341",
+      "claude:d79c6e9e-f332-02ef-c6fd-6f1254574f5b",
+      "claude:d9995ab2-bdfd-b175-a18d-86acdc080fb4",
+      "claude:db23fd93-e00e-15f5-127a-d49d43835d35",
+      "claude:dd7fdcf9-a466-ee81-d836-af43ea1ac5a7",
+      "claude:de94f97e-4672-4294-2fa8-2379a25ea7ff",
+      "claude:e0049ff2-1c19-e09c-c749-2ac0856457da",
+      "claude:e14470fb-7ae2-e6db-7ff0-2bb4f939e075",
+      "claude:e6f4d789-e73f-1114-4aad-6dca1123c010",
+      "claude:eebeb526-537a-e357-7461-0872c613934a",
+      "claude:f22b7863-f0b4-90a0-000d-dac4adba62b6",
+      "claude:fc149e41-ad7e-62ad-7da0-362202a4c98f",
+      "codex:0c0e7b59-9bde-3d30-10aa-1a008a029f69",
+      "codex:12a22c7e-8dbc-43a1-ac89-03567a210d27",
+      "codex:3102950d-1389-fe05-e22c-5f339d7e1095",
+      "codex:5b308d25-0e93-bcf8-a2a7-0d25bfc2281d",
+      "codex:6a955b81-276d-013c-f4b7-7dfa911623cb",
+      "codex:6decf6c4-213b-ca80-8082-b59e6b8b3190",
+      "codex:77122432-d1b6-71e8-44ac-0c27ec43c812",
+      "codex:7e6e8963-b7ea-bb9b-cfa3-2b8a268067b8",
+      "codex:8650ed57-2711-0c76-dc13-eeac8fa62be0",
+      "codex:95aab7b2-e4ad-8065-eaa1-372160076758",
+      "codex:97b4d7cf-634b-736c-5ae0-0bfd7a50626d",
+      "codex:9ebbdef6-2a4e-0ae2-767e-6f8332ba1fb1",
+      "codex:a5278fe2-cf13-dcf7-912e-bcce6fc726e5",
+      "codex:a85ba73f-1640-21a7-56f8-0d80d01e09a0",
+      "codex:bf12c45c-8ce8-3da2-c885-89ca3315b598",
+      "codex:d3aafb35-e285-ce6d-7200-4fa8be890c39",
+      "codex:e2caa226-645d-2370-d5e6-be642ccc3b44",
+      "codex:f5be249d-e3b7-eba8-cb28-52850dd935ec",
+      "codex:f89c72aa-997e-81f4-6d2c-1d87f037eafc"
+    ],
+    "selected_test_sessions": [
+      "claude:00664af7-00b3-12b4-067c-809832273fc2",
+      "claude:0226e090-1a9e-ff9d-6a3f-8e11521e98e1",
+      "claude:0237f3e4-e2ac-2b5f-8fc8-857f6c69ae49",
+      "claude:03e7f735-4507-98ac-1f66-e9049485e72b",
+      "claude:03f34261-bfe9-b768-01f6-00ec71d5cd04",
+      "claude:04cf9c9b-eddd-770a-ce39-c7c42f662be9",
+      "claude:082fc238-9396-703c-2c8f-1f5ba3fb5e4a",
+      "claude:0b79c6f1-fbc3-f2b0-ee57-0918080f7a96",
+      "claude:0c5228ff-1c7d-268d-4a99-d3778cc72083",
+      "claude:0d2de6d2-bdea-924d-0e34-8dce7bb152c0",
+      "claude:0d55030e-1994-2bed-ce26-131ba063eded",
+      "claude:121f533f-50be-68aa-5dec-7c28890e635d",
+      "claude:122b20d1-c5b0-a2cb-12d1-a090ca1591b4",
+      "claude:17221ede-5c8a-5a37-19d2-f42fc6f0ba9c",
+      "claude:1c229ea6-0441-5732-86e2-4a86ded72211",
+      "claude:1e280c07-e9db-d505-a8b7-7c2edc7afc8c",
+      "claude:2aa1496c-e22c-066a-9193-027d4c656cf7",
+      "claude:2cd70b3f-bc5f-c388-53c5-787330a9d559",
+      "claude:2df4dd04-5f1c-610e-def0-1e8692b9573b",
+      "claude:33ae1718-6032-46ce-1870-4d093a80389e",
+      "claude:37dffe4e-62ca-9d14-98fc-591629cae39c",
+      "claude:3a058f51-b17d-2e38-014e-565b52ff1fb8",
+      "claude:3a5c1b8d-a06f-e3d3-92c6-a50c2c87eaa8",
+      "claude:3d31982c-15ab-7e4a-6066-b25124e306ec",
+      "claude:3dbad86e-6fc2-c63c-53c2-a57d3fee2acd",
+      "claude:40480a38-31fb-407c-f976-ae5256a9427f",
+      "claude:42e957c3-e520-f3d2-828f-f99a0d73e570",
+      "claude:4aaf5a9b-5f3e-8217-6e8a-381b77ef8db2",
+      "claude:4b930c07-3732-3443-9441-799e5152e82d",
+      "claude:4d3e9efd-1dac-e09b-8eda-796a92bab286",
+      "claude:50bc8e46-4d20-c0e4-266b-68b88411ea9b",
+      "claude:51caa8f5-3b74-475f-c401-b88d508ddb0b",
+      "claude:532cb0b4-a2f1-515a-4665-0b747261612b",
+      "claude:533b312e-6db0-c541-4d30-f523a348d61e",
+      "claude:56b1baa4-4939-f8e0-783d-f9575b407e33",
+      "claude:56c44573-57e2-c9f1-af15-d40cba905fed",
+      "claude:57225af8-42e2-aeff-5de6-ddcc6fa80145",
+      "claude:58adfc46-6ef3-33b9-92c2-39d0eb39dc5d",
+      "claude:5c1ead84-9af4-3972-2ada-18aa589d1b5f",
+      "claude:5f179776-dcbe-aece-4337-75c4edbb1d87",
+      "claude:6121c332-cf17-b93b-27f9-fdda762a9b01",
+      "claude:639a2e40-67db-2743-c71e-1ccfed44aa35",
+      "claude:63beb72e-283c-0dc9-b597-742178227207",
+      "claude:67a73473-825c-7724-efd8-6ed703b7b572",
+      "claude:6a6e54d4-b82b-3f10-5c59-f2b013d4f844",
+      "claude:6e927463-bce0-d11b-35b8-a1d5c140ebe0",
+      "claude:72135697-e292-52de-5864-5aa2ee1d82fa",
+      "claude:750751f8-10b9-0598-f2d3-2e65ba56326f",
+      "claude:7946a94d-9ae4-232b-d6d9-8b3f6e42cd77",
+      "claude:79787dcc-e7e0-d3a8-a265-e5706114c1c8",
+      "claude:7d3ec623-bd4f-0b59-bd86-4cea09c93f21",
+      "claude:7de28194-c188-01b8-e8d6-ad97e246ab72",
+      "claude:82507586-324e-1c67-45c1-8b4c9d12ef50",
+      "claude:84a8e0da-bd3b-a29f-1e30-fce77d9421d4",
+      "claude:8bb7c32b-e30d-1aa0-ce3c-a60447947636",
+      "claude:9099e467-8e4c-6426-2a4c-51e44ed83500",
+      "claude:94dbf33a-c60e-58ba-dea0-d8fc7fd2f4d3",
+      "claude:95ab73fa-3cb8-028d-c3cb-fae8e8913203",
+      "claude:964848fe-d2b1-873c-bab9-dd1d3659c8ed",
+      "claude:9ac99451-5a44-36d2-083b-0fd1e0ac5581",
+      "claude:9ae3554a-00f7-81a7-58cf-5a9aaa43983e",
+      "claude:9b8e9c7d-2316-849c-daba-b2b85d44a2a9",
+      "claude:9bbd08f0-e9f0-70f8-dfb2-da54f0f8cb9b",
+      "claude:a23baa41-83df-7263-de61-31bcea0f3853",
+      "claude:a5d5378a-6c41-7aa0-b135-1aa1f49085d4",
+      "claude:aea73891-4260-8b36-ba7d-2b3b37f70dea",
+      "claude:aee48f64-b663-32a5-120a-8bd85dbebc93",
+      "claude:b0373676-9730-3282-8a12-91903ba1b117",
+      "claude:b26f9c1e-17c7-f6d7-2e73-1c3b41aae31a",
+      "claude:b27acc26-a702-ba67-3665-b40b8e7e5f19",
+      "claude:b9c59b5a-a9cf-edb5-b54d-16b1799565a2",
+      "claude:ba371110-b716-87bf-39a6-34b49666bd69",
+      "claude:bb52c32c-5b09-c200-f656-9a82db22635f",
+      "claude:bb607279-3e25-4d1e-4896-c44ce6a7894d",
+      "claude:bffcf23f-4bb9-3eea-d176-f39fab99afce",
+      "claude:c139ab16-b590-1a5d-b913-85e3a2f263c2",
+      "claude:c1ff231d-87b6-e466-41ac-000a048d8408",
+      "claude:c4048398-66cc-9b09-39cd-d9cad30fd84c",
+      "claude:c4eda928-bf80-9ce5-bc94-44d9ce73f77c",
+      "claude:cc816af3-b418-0508-b731-25b931d9fe22",
+      "claude:d3ff4599-9d05-550c-3c3d-2356ef8dedaf",
+      "claude:d8867436-0dd2-f0c8-ceac-56a17bf9f61f",
+      "claude:d9e1fcb5-410e-702e-0b4d-7fac29b58c4c",
+      "claude:def37633-91b2-cb7d-6981-f76975aa437e",
+      "claude:e45a3794-4de0-4ac3-8070-a2ee28746c19",
+      "claude:e7bc86c6-cf04-f10f-debb-07b067e47050",
+      "claude:eaf97f9a-0276-2a62-1816-969fbda79c80",
+      "claude:ed1bed78-f747-ce28-ad1e-7aaf180e8f93",
+      "claude:ed59cba4-9592-dc87-dd0a-c787e649054e",
+      "claude:ee61f183-50ea-761d-711a-434ccc64bebc",
+      "claude:efd9da58-5d1b-5712-a922-746fd3488860",
+      "claude:efedbc29-7e51-501d-7c9a-6c7ffb2943f6",
+      "claude:effec9cd-cc36-4322-c550-3fb94e5fea55",
+      "claude:f27fbfa9-b3a4-53b5-0a49-e20f19cbde52",
+      "claude:f477aec1-76e1-4067-e9d3-5b45f5ef1551",
+      "claude:f51af4f8-1b4f-4ebf-bf55-cd7ee5770eb4",
+      "claude:f8cf1726-fdf8-004c-f6ed-a26d5732add7",
+      "claude:fa6cbe75-c41e-d435-5676-ccf2de22d811",
+      "claude:fcf0619d-bf39-2456-73c6-367abec92810",
+      "claude:fd2aa069-7383-215f-ebae-0b900279cd70",
+      "claude:ff45d9f7-d98e-bee6-b386-511164a5eb5a",
+      "codex:00031494-b05c-debc-285b-9d67fcbbc308",
+      "codex:11e91822-1448-813b-deaf-42796d11ca4a",
+      "codex:1236cd0e-937c-67a8-d71a-019b037841e0",
+      "codex:12918a29-dcab-516c-4460-10e854a1762e",
+      "codex:1c479a17-6c57-dec6-8c7b-1c68b79cf851",
+      "codex:1fa17f1d-b0e0-83d3-d42e-a2d0e0740f25",
+      "codex:21319b74-50e8-d58a-e4fe-251559adb00a",
+      "codex:281388dd-3da9-858f-1a06-2d88bd49bc94",
+      "codex:307e1be3-5bac-abfe-5e2a-d9bc9fe88399",
+      "codex:340beea6-1af3-abc5-e876-414e2eed0fb9",
+      "codex:360917af-539a-9c98-fe8d-4dd2fc3ddaf6",
+      "codex:36ce0aee-7031-833f-0471-2632108e8244",
+      "codex:3e02721b-fe2e-0977-741d-48bc5a1b0003",
+      "codex:49f9ff2f-f2dd-49e9-e9b2-70f0d2b4a4d9",
+      "codex:4facddbc-4be0-b80b-b2c4-95b8315053b1",
+      "codex:538dc7d7-4c7b-8b8c-dad9-72356f21d94e",
+      "codex:539df811-64e4-62dd-13f4-40ac77b3dbea",
+      "codex:5590d3fc-7e86-5954-020a-34de0c2a556c",
+      "codex:5f32cd7b-01a2-b439-8984-8cd4d30b6504",
+      "codex:605db808-40b8-c00e-2485-c2570ba32525",
+      "codex:76cfc159-d50c-9153-c30f-3a353fe6ccdf",
+      "codex:76d41c21-ce35-974a-d78a-ec2afe47b30c",
+      "codex:7c2f99b4-1546-5edf-6316-089dd08ab7b4",
+      "codex:80f53bd3-f73f-2f33-6036-6ff21d46d6e9",
+      "codex:82077e04-8c05-1664-fb49-295006e58933",
+      "codex:85d2255e-c51c-17d8-8962-c141aea64e94",
+      "codex:996b2d49-c36e-bda8-5486-513d1ab75dc9",
+      "codex:a1f74b5b-d08d-fc43-6675-673f869741aa",
+      "codex:abc415c6-6b8b-b558-75bd-f8fd21e5b125",
+      "codex:b72122ac-2de7-83a8-5c51-3bfb8e2903f6",
+      "codex:b9619994-5326-6c47-c0f6-b2399d926fa7",
+      "codex:bbe470bf-d752-89a9-bfeb-051f43bbcb2c",
+      "codex:c531fee3-a187-2b98-7255-74d49274fb60",
+      "codex:c7ba7df6-fb45-644d-5c0e-278fc4e8f17c",
+      "codex:caa636c7-f0d8-0594-0416-3612eb688a83",
+      "codex:d0bc6139-612b-7a18-3fa8-33e5c170f9c0",
+      "codex:d832f06b-603f-63ea-4d2e-1150ce6e487f",
+      "codex:e57b082f-dc30-13fa-4d14-bf94ab0e5ae2",
+      "codex:f9d6c379-1a97-03e2-5a1b-0afba8ebf7ca"
+    ],
+    "normalization_flags": {
+      "requests_invalidated": 32,
+      "shrink_marker": 17,
+      "input_shorter_than_previous_cache": 32
+    },
+    "seed": 42,
+    "train_fraction": 0.3,
+    "scope": "selection is offline; runtime policies receive only causal event fields"
+  },
+  "calibration_sources": {
+    "cpu-gpu-01": {
+      "metadata.json": "7a14205180960c32cb8b5c882b8465adc7bd9fb921da22c0823fd132d98eae6d",
+      "summary.csv": "868189064661ec47d073c29ae298cdb61a0e25e554bcba8a492772c3a6560440"
+    },
+    "disk-fadvise-01": {
+      "metadata.json": "6500991c6468cf31f932885eb307d67239727a683e3807491cf16aeb1c59a357",
+      "summary.csv": "19a8f7b95967c2dd5fe8bc98f532f29c5e2cd761a1f9de9341cb31e61d7c13eb",
+      "preparation.json": "0cd228eb44c57728ae8fd1535fda4a39a8a09f848770196028bd5752534af6ef"
+    },
+    "demotion-01": {
+      "metadata.json": "d7011867af65a09678262a39c8c52bff1f6df0ebeae8598b31fdfd73c26bb533",
+      "summary.csv": "2cefd31a81fca4478a74596f4648b216e1559320dd93174613e65f28c0f67290"
+    },
+    "prefetch-cpu-01": {
+      "metadata.json": "9559f2ecff6b59203c7ede635aa5a7305ca869be02fedc969093feb6d268833a",
+      "summary.csv": "6aaf7a2924562ce6c9744fd0e0f1b7ceb903d6bfc9a380e583b8ae50fb369159"
+    },
+    "prefetch-disk-01": {
+      "metadata.json": "dc1261b600dbc5ae94180cfe26dc1d2ffb9669925b02f2a3c6ed9aeaed9074d9",
+      "summary.csv": "550daa1cdd2f60d63e20cf4e0304b39c0658a8e466299868c336c6a71931cf85"
+    },
+    "extended-full-01": {
+      "metadata.json": "b4e8b72756cd344591ca893425ba4e70051bb1fa6130016938bb86e814c54a33"
+    },
+    "extended-full-01/native-24576-inference": {
+      "metadata.json": "fcdbbc80127080fdf711c03be55e82ad131458ba1b9d11176316196fe5a0a108",
+      "summary.json": "6027b6a7514ecd0c6adcdeae2c55bfed5c9da094edfd78fe111176f4711d869a",
+      "preparation.json": "b572d5b3a0b8c1aa6d034eefb6c5930a3cb99933e34397506401c1587c29dc27"
+    },
+    "extended-full-01/native-24576-prefetch": {
+      "metadata.json": "859535f64850da2dd747ea3792489588050ea94c4ec601569c832c974c546421",
+      "summary.csv": "8e2cacf634734b5df05d10f641c497f16cae38ee857dcbdc30d5053a6511d15a"
+    },
+    "extended-full-01/native-24576-demotion": {
+      "metadata.json": "89405938c407fb7b1c6849284c0db15d11c382ce6d2373bfec57ab7d47c0c643",
+      "summary.csv": "aa56fc004c88481310a793ef979db1fc8d42b77c4f05f025d817988be193bdbb"
+    },
+    "extended-full-01/native-24576-demotion/workers/24576-copy_reused-0": {
+      "metadata.json": "7b9507cf4b33dafaa7e1742db075c87dd35b806e0487fdb28291bfb056b88acc"
+    },
+    "extended-full-01/native-24576-demotion/workers/24576-copy_reused-1": {
+      "metadata.json": "542261eb2d27d220ecf0298f6ad8abf700f8de6a58ea87d8a1d328bbfd35aca2"
+    },
+    "extended-full-01/native-24576-demotion/workers/24576-copy_reused-2": {
+      "metadata.json": "34ea446597340e1799472d444f9f823aa116a2ffe225ae94a25b38c7302609f5"
+    },
+    "extended-full-01/native-24576-demotion/workers/24576-copy_reused-3": {
+      "metadata.json": "d990e452d9879e4cf3ca9b15b0939edf8c318a4d9401c231742b4cc4d863005d"
+    },
+    "extended-full-01/native-24576-demotion/workers/24576-copy_reused-4": {
+      "metadata.json": "1e100cd48b3c9f80955c8f1ac50f1c9c5ba57336b3f45b4404fbd9a4557fbbe4"
+    },
+    "extended-full-01/native-32512-inference": {
+      "metadata.json": "dd98241385f2410e50a922e5d009d6dcf68fba83e8de9b7c04695b55ff986080",
+      "summary.json": "7f920cd439aded7bc9aaedd3632e20c79d330cbb316a54b529cf650289ad9560",
+      "preparation.json": "7c038f8f63b034293d362d0c9f57049644073e46ed1d3533c84450cc1347ddcc"
+    },
+    "extended-full-01/native-32512-prefetch": {
+      "metadata.json": "846196f0221566fb49918f76199978644b12fd7ffe70ae8e4baf9eb5af59403c",
+      "summary.csv": "69759eff4bb52e42b0c817bbb4299c4fc45001c0578904b7555115300ffd2570"
+    },
+    "extended-full-01/native-32512-demotion": {
+      "metadata.json": "7408da7803625bdccf407d2136a4b0bee063ec35eb7e2a94337ca182da813d1a",
+      "summary.csv": "08328496f9607c1686847926fc9e5fe9e166a0b4c4f41c310e2bffb26ed83891"
+    },
+    "extended-full-01/native-32512-demotion/workers/32512-copy_reused-0": {
+      "metadata.json": "354d33d595d6ced3db5d99121c3538c02637e09ec179579fde55a8cab19bcc63"
+    },
+    "extended-full-01/native-32512-demotion/workers/32512-copy_reused-1": {
+      "metadata.json": "0dfa83aafcd756d9511f4a23cd50f9e533698a1f4e69fbd5883b06875c48d6d4"
+    },
+    "extended-full-01/native-32512-demotion/workers/32512-copy_reused-2": {
+      "metadata.json": "ce676610d74cbc88d98591992a28fb47ff38b5b3ac638dde17587afa27e8043c"
+    },
+    "extended-full-01/native-32512-demotion/workers/32512-copy_reused-3": {
+      "metadata.json": "f7cbdfc85a48c6c680b950395e330df0f2334547a47b517d14c35f288fe4db54"
+    },
+    "extended-full-01/native-32512-demotion/workers/32512-copy_reused-4": {
+      "metadata.json": "14d182e24fb56b762efff45bdf33ea7cdc5175b7ac90819e53bd9d6a36395243"
+    }
+  },
+  "config": {
+    "gpu_mib": 2048.0,
+    "cpu_mib": 8192.0,
+    "ssd_mib": 32768.0,
+    "ttl_s": 64,
+    "holding_price": 0.0005,
+    "horizon_s": 30,
+    "idle_s": 8,
+    "closed_shared": true,
+    "typing_expiry_s": null
+  },
+  "calibration_profile": "native",
+  "first_measured_tokens": {
+    "recompute": 1024,
+    "cpu": 1024,
+    "disk": 1024,
+    "demote": 1024,
+    "write": 1024
+  },
+  "max_calibrated_tokens": 32512,
+  "largest_selected_cache_mib": 1775.4296875,
+  "calibration_lookup_calls": {
+    "demote": 24297,
+    "cpu": 119410,
+    "write": 6138,
+    "recompute": 99
+  },
+  "zero_anchor_interpolations": {},
+  "scenarios": [
+    {
+      "name": "clean",
+      "drop_fraction": 0.0,
+      "delay_s": 0.0,
+      "extra_fraction": 0.0,
+      "report_discard": false
+    },
+    {
+      "name": "no_typing",
+      "drop_fraction": 1.0,
+      "delay_s": 0.0,
+      "extra_fraction": 0.0,
+      "report_discard": false
+    },
+    {
+      "name": "drop_half",
+      "drop_fraction": 0.5,
+      "delay_s": 0.0,
+      "extra_fraction": 0.0,
+      "report_discard": false
+    },
+    {
+      "name": "delay_10s",
+      "drop_fraction": 0.0,
+      "delay_s": 10.0,
+      "extra_fraction": 0.0,
+      "report_discard": false
+    },
+    {
+      "name": "delay_30s",
+      "drop_fraction": 0.0,
+      "delay_s": 30.0,
+      "extra_fraction": 0.0,
+      "report_discard": false
+    },
+    {
+      "name": "abandoned",
+      "drop_fraction": 0.0,
+      "delay_s": 0.0,
+      "extra_fraction": 0.5,
+      "report_discard": false
+    },
+    {
+      "name": "abandoned_with_discard",
+      "drop_fraction": 0.0,
+      "delay_s": 0.0,
+      "extra_fraction": 0.5,
+      "report_discard": true
+    },
+    {
+      "name": "mixed",
+      "drop_fraction": 0.5,
+      "delay_s": 10.0,
+      "extra_fraction": 0.5,
+      "report_discard": false
+    }
+  ],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "ttl_training_scores": {
+    "8": 21341.3622778464,
+    "16": 15016.632903419591,
+    "32": 11809.273125957363,
+    "64": 11020.04850576728
+  },
+  "observation_window_s": [
+    1716488.019,
+    26176367.341
+  ],
+  "no_submit_window_s": 60,
+  "discard_after_s": 2,
+  "script_sha256": "da7f03c151803610adb86f5ecd06256a89b3d681567ef3007695901fe41f5abe",
+  "replay_sha256": "6a66473ae2943d5f29fe6a31b72d86d7cfad5b88e9a0e82e22e016c0166be37a",
+  "calibration_loader_sha256": "81f7ee3a19883ee0b0e48b9b5fbc5726e7283c1fd15a4f0ac9dc71db8ac5bcea",
+  "scope": "Logical replay with size-based reuse. Perturbations are synthetic scenarios."
+}

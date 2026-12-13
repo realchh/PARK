@@ -93,7 +93,25 @@ class Handler(BaseHTTPRequestHandler):
         if problem:
             self.server.rejected[problem] += 1
             return self.reply(400, {'error': problem})
-        self.reply(200, self.server.complete(body))
+        completion = self.server.complete(body)
+        if body.get('stream'):
+            self.reply_stream(completion, body.get('stream_options') or {})
+        else:
+            self.reply(200, completion)
+
+    def reply_stream(self, completion, options):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+        choice = completion['choices'][0]
+        tokens = choice['token_ids']
+        for ids in ([], tokens[:1], tokens[1:]):
+            chunk = {'choices': [{'index': 0, 'text': '', 'token_ids': ids}]}
+            self.wfile.write(b'data: ' + json.dumps(chunk).encode() + b'\n\n')
+        if options.get('include_usage'):
+            chunk = {'choices': [], 'usage': completion['usage']}
+            self.wfile.write(b'data: ' + json.dumps(chunk).encode() + b'\n\n')
+        self.wfile.write(b'data: [DONE]\n\n')
 
     def do_GET(self):
         if self.path != '/summary':

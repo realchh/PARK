@@ -70,6 +70,26 @@ whether PARK's cache will hit. The current
 [logical replay](../benchmarks/replay_events.py) continues using its explicit
 size-based reuse scenario and ignores these two new fields.
 
+TraceLab v0.0.2 sets Claude's `prefix_tokens` from `cache_read_input_tokens`.
+Its newly appended bucket includes ordinary uncached input and cache writes.
+For Codex, `prefix_tokens` comes from `cached_input_tokens`. The remainder of
+the input goes into the append bucket and the source exposes no separate
+cache-write count. [TraceLab v0.0.2 accounting](https://github.com/uw-syfi/TraceLab/blob/v0.0.2/docs/prompt_cache_accounting.md)
+
+Reading the current export in `(sid, round_index)` order gives these counts.
+“First round” means the first exported request for each session.
+
+| Provider | Requests | Sessions | First rounds with a positive counter | Shrinks with a positive counter | Later counters above previous post-round size |
+|---|---:|---:|---:|---:|---:|
+| Claude | 305,445 | 5,319 | 3,120 | 1,668 | 1,174 |
+| Codex | 360,008 | 2,739 | 2,670 | 12,049 | 12,613 |
+
+Every request has a counter between zero and its input length. The counts above
+show why the counter cannot identify the precise previous-round token sequence
+or tell us which blocks survived a compacted history. The request generator
+uses the counter as a synthetic cut point on shrink rows and uses the serving
+engine's usage for measured cache hits. [Request generator](../benchmarks/generate_requests.py)
+
 ## Merge audit
 
 See the [full audit](../results/dataset-audit-aima-02/report-v2.json).
@@ -80,8 +100,8 @@ See the [full audit](../results/dataset-audit-aima-02/report-v2.json).
 - No timestamp regressions or input+output/post-round-count mismatches.
 - 74 existing chronological growth discrepancies; checking the prefill formula
   in timestamp order likewise finds 74 discrepancies. The exporter calculates
-  in round order, then sorts events by time; `round_index` is absent from the
-  export, so those cases still require source-level reconciliation.
+  in round order, then sorts events by time. This audit used the export before
+  `round_index` was added. The current archive includes it.
 - Original exported columns and row order in the full archive were compared
   against the pre-merge archive. Earlier audits and replay outputs retain their
   original source hashes; they must not be relabelled as runs on the new archive.
@@ -98,9 +118,24 @@ chronological-formula differences are reported separately from hard validation.
    tool-result rounds (28 sessions) have a request time earlier than the previous
    round (median 115 s), likely from parallel tool or sub-agent execution; token
    fields are computed in round order, so they are correct, only out of time order.
-2. Confirm source-provider `prefix_tokens` accounting, including first-round,
-   tool-result, missing-counter, and compacted-history cases.
-3. Define token-history construction explicitly for synthetic vLLM requests;
-   preserve shared prefixes rather than generating independent random prompts.
-4. Keep source-provider hit counts out of PARK runtime decisions. Record actual
-   cache hits and transfer completions from the serving engine.
+2. Carry explicit context resets and versioned cache identities through the live
+   engine adapter. Use engine-reported cache hits and transfer completions for
+   PARK's runtime decisions.
+
+## Activity data for the prefetch confidence model
+
+The current export contains **53,453 typing hints**, all labelled `correct` by
+the generator. It estimates a typing start from a pause that ends in a submitted
+message. The typing-hint stress test supplies synthetic draft interruptions and
+false starts. Estimating their real rates requires observing draft episodes as
+they happen. [Signal-generation logic](../scripts/make_signals.py) ·
+[Current export audit](../results/dataset-audit-current-01/report.json)
+
+For a collection pilot, record timestamped `start`, `pause`, `resume`,
+`discard`, and `submit` events linked by a pseudonymous session, context version,
+and draft ID. Match submission to the resulting request ID when available.
+Clock or observation-window metadata lets a draft with unknown outcome be
+counted as censored rather than inferred to be abandoned. These fields support
+estimating submission probability as a function of time since activity, and
+checking calibration on held-out sessions without collecting draft text or
+individual keystrokes.

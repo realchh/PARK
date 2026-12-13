@@ -9,33 +9,38 @@ and decides whether to retain, demote, prefetch, or release its reusable prefix.
 
 ## Current status
 
-Last reviewed: **2026-12-06**.
+Last reviewed: **2026-12-13**.
 
 | Workstream | State | Evidence / next gap |
 |---|---|---|
 | Hardware characterization | Complete for the recorded setup | Actual GPU inference, restoration, demotion, and asynchronous-prefetch measurements |
 | Long-context extension | Complete through 130,816 prefix tokens | Separate native and factor-4 YaRN configurations; 256-token suffix |
 | Large-cache transfers | Complete through 512K token-equivalent KV | Synthetic transfers only; 1M FP16 KV needs 56 GiB and was skipped |
-| Dataset integration | Updated export merged and audited | Includes prefill/provider-cache counters and `round_index`; provider-specific cache semantics still need confirmation |
-| Policy comparison | Bounded logical pilot implemented | Still uses the original 1K–16K calibration; extended profiles and capacity sweeps are next |
-| Event emitter and request generator | Implemented; tested against mocks | Signals and session-consistent requests (sessions over 130K dropped) replay on the trace clock; not yet run against real vLLM or the controller |
-| Shared policy controller and vLLM integration | Planned | No signal-ingestion service or PARK engine adapter implemented yet |
+| Dataset integration | Updated export merged and audited | Includes `round_index` and documented Claude/Codex cache counters. Real draft activity is needed to calibrate typing confidence. |
+| Policy comparison | Bounded logical replay through 130,816 tokens | Native and YaRN profiles plus typing-hint stress runs at multiple GPU budgets |
+| Event emitter and request generator | Validated with stock vLLM and the PARK receiver | The [real-time replay](#real-time-stock-vllm-replay) delivered 14 requests and 17 signals, with streamed TTFT and complete token IDs. |
+| Shared policy/controller | CPU-tested prototype implemented | Shared replay heuristic, explicit action/result protocol, emitter translation, and loopback receiver |
+| Stock vLLM serving baseline | Complete through 16,368 shared prefix tokens | 4,644 cold/warm request pairs on the RTX A6000 |
+| Live PARK cache execution | Awaiting adapter integration | Arsh's adapter must supply engine snapshots, request lifecycle, and action completion |
 
-**What the results establish:** measured cache-operation costs and successful
-cache/recompute consistency checks on the characterized system. The existing
-policy results are simulations. End-to-end serving gains under concurrent load
-have not yet been demonstrated.
+The hardware benchmarks establish cache-operation costs and cache/recompute
+consistency on the characterized system. Stock vLLM establishes the cost of a
+cold prefix and the latency of a GPU prefix hit in serial serving. The PARK
+policy comparisons use logical replay. Live comparisons under concurrent load
+remain a separate experiment.
 
 ## Start here
 
 | Resource | Purpose |
 |---|---|
-| [Characterization notebook](notebook/PARK_characterization_plan.ipynb) | Protocols, experiment history, measured results, limitations, and reproducible analysis |
-| [Cost and policy playground](notebook/PARK_cost_policy_playground.ipynb) | Cost model, synthetic workload, signal ablation, and memory-pressure experiments; example costs are illustrative |
+| [Characterization notebook](notebooks/PARK_characterization_plan.ipynb) | Protocols, experiment history, measured results, limitations, and reproducible analysis |
+| [Cost and policy playground](notebooks/PARK_cost_policy_playground.ipynb) | Cost model, synthetic workload, signal ablation, and memory-pressure experiments; example costs are illustrative |
 | [Dataset walkthrough](notebooks/view_dataset.ipynb) | Aima's pause/signal pipeline and a session example |
 | [Raw-data walkthrough](notebooks/view_raw_data.ipynb) | TraceLab tables and source fields |
 | [Benchmark and dataset guide](docs/benchmarking.md) | Detailed setup, individual harness commands, generation pipeline, monitoring, and resume instructions |
+| [Controller contract](docs/controller.md) | Emitter/adapter API, acknowledgement and reservation rules, CPU demo, and prototype limitations |
 | [Extended comparison figure](results/extended-full-01/characterization-summary.png) | Presentation-ready plot of measured first-token times |
+| [Stock vLLM latency figures](results/vllm-stock-prefix-2h-01/figures) | First-token latency by prefix length and across the two-hour run |
 
 ## Completed characterization
 
@@ -156,9 +161,11 @@ requirements pin different versions. See the [dataset pipeline instructions](doc
 ## Existing logical policy replay
 
 [replay_events.py](benchmarks/replay_events.py) compares LRU, TTL tuned on training
-sessions, a PARK-inspired heuristic, and its signal-free ablation. It currently
-loads the original **1K–16K** costs; the extended measurements have not been
-integrated into its cost loader.
+sessions, a PARK-inspired heuristic, and its signal-free ablation. Choose
+`--profile legacy` (default, through 16,384 tokens), `--profile native` (through
+32,512), or `--profile yarn-128k` (through 130,816). Native combines the original
+measurements with the extended native points. YaRN uses its own measured points
+and a modeled zero-cost anchor below its first measurement at 16,384 tokens.
 
 The default bounded workload has **150 complete sessions and 885 requests**.
 The seeded split has 45 training / 105 evaluation sessions, with 597 evaluation
@@ -169,6 +176,9 @@ requests. This is a small selected subset of the full trace. See the
 python3 benchmarks/replay_events.py --dry-run
 python3 benchmarks/replay_events.py \
   --reuse-assumption size-upper-bound --output results/replay-pilot-new
+python3 benchmarks/replay_events.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 16384 --ssd-mib 65536 \
+  --reuse-assumption size-upper-bound --output results/replay-yarn-new
 ```
 
 The explicit size-based reuse assumption is required. Shrink markers, shorter
@@ -178,6 +188,102 @@ decode, compute queues, link contention, and shared physical blocks are omitted;
 demotion/write costs are tallied without blocking the trace clock. Above-range
 cost lookups fail rather than extrapolate. Full modelling details are in the
 [replay protocol](docs/benchmarking.md#dataset-aware-logical-replay-pilot).
+
+### Typing-hint stress test
+
+The [stress harness](benchmarks/stress_typing.py) varies typing hints on the same
+597 held-out requests. It drops half the true hints, adds delivery delays, and
+injects synthetic starts with no request for at least 60 seconds. The explicit
+discard scenario reports those injected starts as discarded after two seconds.
+Every comparison uses the same request timeline and cache budgets. TTL was tuned
+on the training split. PARK's cost function and probability inputs are unchanged.
+Only the simulator applies the optional hint expiry and discard behavior.
+
+Selected PARK results, with randomized scenarios averaged over five seeds:
+
+| Scenario | Expiry | Mean extra recovery (ms/request) | Wasted prefetches | Speculative GPU holding (GiB·s) |
+|---|---:|---:|---:|---:|
+| Original hints | Off | 1.16 | 13.0 | 574 |
+| Half the hints dropped | Off | 1.53 | 6.8 | 283 |
+| Hints delayed 30 s | Off | 1.44 | 10.0 | 347 |
+| Abandoned starts | Off | 1.11 | 20.6 | 1,697 |
+| Abandoned starts, discard reported | Off | 1.49 | 23.0 | 491 |
+| Abandoned starts | 30 s | 1.98 | 25.6 | 410 |
+
+An injected start can incidentally warm the cache for an unrelated later request.
+Discard and expiry reduce holding but can also force another restore later.
+The results are sensitive to that tradeoff and do not estimate real abandonment
+rates. Holding includes GPU reservations during prefetch and ready-but-unused
+residency. `wasted_ready_prefetch_mib` counts complete unused restores in the
+model. `cancelled_prefetch_payload_mib` records their in-flight counterparts'
+original payload sizes, since the simulator does not measure bytes sent on cancel.
+See the [full results](results/typing-stress-01/summary.csv) and
+[run metadata](results/typing-stress-01/metadata.json).
+
+```bash
+python3 benchmarks/stress_typing.py --output results/typing-stress-new
+```
+
+The follow-up runs use [extended Native at 2 GiB GPU](results/typing-stress-native-01/summary.csv)
+and YaRN at [8 GiB](results/typing-stress-yarn-8g-01/summary.csv) and
+[16 GiB](results/typing-stress-yarn-16g-01/summary.csv). Both YaRN runs hold the
+same 2,641 evaluation requests, 16 GiB CPU budget, and 64 GiB SSD budget. The
+native cohort has 816 evaluation requests, so comparisons across context
+profiles also change the workload.
+
+At 8 GiB GPU, PARK's unreported abandoned starts raised speculative GPU holding
+from 6,326 to 16,490 GiB·s. Explicit discard after 2 s brought it to 5,915 GiB·s,
+while modeled migration rose from 1,087 to 1,302 GiB. With original signals,
+PARK had 9.73 ms mean extra recovery and 7.11 MiB time-weighted average GPU cache;
+LRU had 0.57 ms recovery and 3,174 MiB average held on the same trace. Around 7.3%
+of YaRN cost lookups across the complete suites used the modeled zero-anchor
+segment. These runs used CPU restores and recorded SSD writes. The lower-tier
+sweep below isolates what changes when more demand falls through to SSD or
+recomputation.
+
+```bash
+python3 benchmarks/stress_typing.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 16384 --ssd-mib 65536 \
+  --output results/typing-stress-yarn-new
+```
+
+### Lower-tier capacity sweep
+
+The same 2,641 held-out YaRN requests were replayed with an 8 GiB GPU cache
+budget. The sweep reduced the CPU budget from 16 GiB to 4 GiB, then varied SSD
+capacity. Every configuration runs all 99 policy and typing-hint comparisons.
+The original-signal PARK rows below use no typing expiry. Restore and recompute
+counts are demand paths. A completed prefetch counts as a GPU hit at request
+arrival, even if its data came from SSD earlier.
+
+| CPU / SSD budget | Demand CPU restores | Demand SSD restores | Lost-prefix recomputes | Mean extra recovery (ms/request) | Modeled KV migration (GiB) |
+|---|---:|---:|---:|---:|---:|
+| [16 / 64 GiB](results/tier-pressure-yarn-reference-01/summary.csv) | 75 | 0 | 0 | 9.73 | 1,087.3 |
+| [4 / 64 GiB](results/tier-pressure-yarn-cpu4-ssd64-01/summary.csv) | 60 | 15 | 0 | 38.70 | 995.9 |
+| [4 / 8 GiB](results/tier-pressure-yarn-cpu4-ssd8-01/summary.csv) | 60 | 15 | 0 | 38.70 | 995.9 |
+| [4 / 4 GiB](results/tier-pressure-yarn-cpu4-ssd4-01/summary.csv) | 60 | 4 | 13 | 174.97 | 692.0 |
+| [4 / 0 GiB](results/tier-pressure-yarn-cpu4-ssd0-01/summary.csv) | 60 | 0 | 18 | 195.51 | 579.5 |
+
+The 8 and 64 GiB SSD runs differ only in SSD occupancy metrics across the 99
+comparisons. At 4 GiB CPU and 8 GiB SSD, 15 SSD restores account for 83% of
+PARK's total extra recovery delay. With SSD disabled, 18 lost prefixes account
+for 97% of that delay. The 4 GiB SSD case exercises both paths. The whole-cache
+model cannot retain a demoted object larger than both lower-tier budgets.
+
+At 4 GiB CPU and 8 GiB SSD, unreported abandoned hints increased speculative
+GPU holding from 6,326 to 16,501 GiB·s. Adding a two-second discard brought it to
+5,915 GiB·s, with 1,193 GiB migrated versus 996 GiB with original signals. The
+abandoned and discard values each average the same five perturbation seeds.
+
+These are logical recovery costs. The replay tallies
+demotion and SSD write costs separately, without adding queueing or transfer
+contention to the request timeline.
+
+```bash
+python3 benchmarks/stress_typing.py --profile yarn-128k \
+  --gpu-mib 8192 --cpu-mib 4096 --ssd-mib 8192 \
+  --output results/tier-pressure-yarn-new
+```
 
 ## Event emitter and request generator
 
@@ -280,21 +386,67 @@ prompt tokens reused. Unit tests: [test_emitter.py](benchmarks/test_emitter.py),
 cd benchmarks && ../.venv/bin/python -m unittest test_emitter test_generator
 ```
 
-Before real runs: start vLLM with prefix caching, `--max-model-len 130816` (YaRN)
-and `--enable-prompt-tokens-details`, and confirm it returns `token_ids`;
-otherwise only the prompt part of each history is reusable.
+Start serving smoke tests with `--cap 16384` and a vLLM server configured for
+prefix caching and prompt-token details. Verify it returns `token_ids` so the
+generator can append the actual completion to each session's history. The
+extended YaRN configuration is for later long-context comparisons.
+
+## Stock vLLM prefix-reuse benchmark
+
+We ran stock **vLLM 0.15.1** with **Qwen2.5-Coder-7B FP16** on the **RTX A6000**.
+The two-hour run used serial request pairs with a fresh synthetic prefix per
+pair, one differing suffix token, and eight generated tokens per request. The
+warm request reused the full shared prefix in all **4,644 measured pairs**
+(1,161 per length).
+
+| Shared prefix tokens | Cold TTFT p50 / p95 (ms) | Warm TTFT p50 / p95 (ms) |
+|---:|---:|---:|
+| 1,024 | 151.2 / 152.3 | 50.0 / 51.5 |
+| 4,096 | 595.1 / 599.3 | 50.3 / 59.9 |
+| 8,192 | 1,200.3 / 1,208.6 | 62.2 / 71.4 |
+| 16,368 | 2,681.2 / 2,691.8 | 77.4 / 90.2 |
+
+At 16,368 tokens, avoiding recomputation saved **2.60 s of median paired
+TTFT**. Cold five-minute medians stayed within 0.4% of their respective
+full-run medians. The synthetic pairs deliberately share a prefix.
+For a prefix backed by host DRAM, measure the incremental benefit of prefetch
+against restore-on-demand using the same prefix, request, and GPU budget.
+
+[Summary CSV](results/vllm-stock-prefix-2h-01/summary.csv) ·
+[TTFT by prefix length](results/vllm-stock-prefix-2h-01/figures/ttft-by-prefix-length.png) ·
+[TTFT over time](results/vllm-stock-prefix-2h-01/figures/ttft-over-time.png) ·
+[Reproduction guide](docs/benchmarking.md#stock-vllm-prefix-reuse-baseline)
+
+### Real-time stock vLLM replay
+
+We replayed a 10-minute trace window at 1× speed with a 16,384-token context
+cap on the same A6000. Stock vLLM served the requests and the PARK receiver
+accepted the signals on the shared replay clock.
+
+| Metric | Result |
+|---|---:|
+| Requests / sessions | 14 / 8 |
+| Signals delivered | 17 |
+| Request errors / signal errors / output-length mismatches | 0 / 0 / 0 |
+| Requests reporting GPU prefix reuse | 6 of 14 |
+| Cached prompt tokens | 28,032 of 111,202 (25.2%) |
+| Client-observed TTFT p50 / p95 | 599 ms / 5,082 ms |
+
+All 14 requests returned the expected number of completion token IDs. TTFT
+includes queueing from clustered arrivals. These measurements characterize
+one small stock vLLM smoke window.
+
+[Replay summary](results/vllm-stock-trace-01/summary.json) ·
+[Per-request timings](results/vllm-stock-trace-01/requests.jsonl) ·
+[Reproduction guide](docs/benchmarking.md#real-time-stock-vllm-replay)
 
 ## Next implementation work
 
-No further broad characterization rerun is required before these steps.
-
-| Priority | Deliverable | Completion check |
+| Order | Deliverable | Completion check |
 |---|---|---|
-| 1 | Native and YaRN calibration-profile builder; profile selection in replay | Validate source metadata/hashes, keep contexts separate, expose interpolation limits, reject unsupported sizes |
-| Parallel | Reconcile source token semantics | `round_index` exported and ordering explained; confirm provider-specific `prefix_tokens` accounting |
-| 2 | Bounded replay and GPU-capacity sweep | Same sessions/split across policies and capacities; freeze tuning on training data; report delay, occupancy, migration, useful/wasted prefetch |
-| 3 | Shared policy event/state/action interface | Replay and engine adapters call the same decision logic; no future events or truth labels reach the policy |
-| 4 | Minimal vLLM GPU↔CPU prototype, then SSD | Pin engine version, validate block identity/refcounts and transfer completion, remeasure engine costs, compare policies under load |
+| 1 | Integrate Arsh's adapter with one session | Agree on the engine version and context-version mapping. Verify GPU→CPU demotion, safe block references, and authoritative transfer completion. Compare restore-on-demand with completed prefetch on identical prompts. |
+| 2 | Compare policies under concurrent demand | Replay identical request schedules with stock vLLM and PARK with and without signals. Report TTFT p50/p95, actual cache hits, GPU cache held, and bytes moved. Add SSD and reproduce both recovery paths from the 4 GiB CPU / 4 GiB SSD replay using the engine's block accounting. |
+| Parallel | Collect real activity transitions | Use the [draft event fields](docs/dataset.md#activity-data-for-the-prefetch-confidence-model) to estimate submission probability over time and validate on held-out sessions. |
 
 The existing pilot's **1 GiB GPU-cache budget cannot hold a near-128K cache of
 about 7 GiB**. Larger replay budgets must account for the largest selected cache;
@@ -311,11 +463,28 @@ append new input, track actual generated output, and handle compaction/reset
 explicitly. Dataset events stand in for editor/runtime signals during replay;
 a deployed prototype needs real activity and lifecycle instrumentation.
 
-The proposed PARK controller receives these events alongside cache-residency and
-transfer-completion feedback. A vLLM adapter must map sessions/context versions
-to actual prefix blocks and implement retention, demotion, restoration, and
-background prefetch while respecting active/shared references. These components
-are planned; the current replay is not a vLLM adapter.
+The [controller](park/controller.py) now accepts activity/lifecycle events and
+authoritative engine snapshots. It proposes retain, demote, prefetch, cancel,
+and release actions. Destination reservations persist until confirmed feedback;
+requests, shared references, stale results, and context resets are tested. The
+legacy replay uses its [shared heuristic](park/policy.py), preserving existing
+metrics and action logs; it does not yet execute through the full asynchronous
+controller state machine.
+
+```bash
+python3 -m park.demo
+python3 -m unittest discover -s benchmarks -p 'test_controller*.py'
+python3 -m park.receiver --run-id park-smoke-01 --calibration-root results
+```
+
+The receiver accepts Aima's current envelope at `127.0.0.1:8765/events`. It
+creates no cache and executes no tensor transfers: Arsh's adapter must report
+actual cache state, claim/refcount safety, and request/action completion. The
+receiver currently uses legacy native 1K–16K calibration. The extended profiles
+are available in logical replay and stress tests. See the [contract and integration notes](docs/controller.md).
+
+Naufal owns the controller, Aima owns the emitter and request generator, and
+Arsh owns the vLLM adapter. The emitter and generator from main are included here.
 
 ## Running and reproducing experiments
 
@@ -339,7 +508,7 @@ Inspect the completed repeated suite:
 
 This extension is complete. The [native-context protocol](docs/benchmarking.md#extending-calibration-beyond-16k)
 records the earlier smoke and collection steps; the completed extended results
-are the inputs for the next replay-calibration work.
+feed the Native and YaRN replay profiles.
 
 ### Extended benchmark suite
 

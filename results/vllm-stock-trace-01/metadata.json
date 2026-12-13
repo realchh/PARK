@@ -1,0 +1,41 @@
+{
+  "git_head": "9af0544370c815d1181831682d6c2d91b07218b8",
+  "source_sha256": {
+    "benchmarks/run_replay.py": "a15c8e5da3fb31e8c6d44b97086914b0e9ddb558e1facca73779faf312076e9e",
+    "benchmarks/generate_requests.py": "d8aaec2755f6ba49790148c09a40c113c8b546b2e815ecb0e5d505ffccf87087",
+    "benchmarks/emit_events.py": "11a3b324a6bf7de98d7faa4e721743011b9d8b169377bed4e1659b4fae09d951",
+    "park/receiver.py": "fe26ec9e83095db7cd17825f59b3d9f57cc599bce1ff2358e7f4755e23a22ee6",
+    "data/events/events_q0.5_best_shrink1.csv.zip": "13c13bcc525eae1a0550cb7bb24ad0c8b3f70e00eda0f9386fa24fa0b3165686"
+  },
+  "vllm": "0.15.1",
+  "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+  "gpu": {
+    "name": "NVIDIA RTX A6000",
+    "uuid": "eba7f2b5-213d-9274-b5e1-62642459c7dc",
+    "torch": "2.9.1+cu129",
+    "cuda": "12.9"
+  },
+  "server_args": [
+    "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "--served-model-name",
+    "Qwen/Qwen2.5-Coder-7B",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18080",
+    "--enable-prefix-caching",
+    "--enable-prompt-tokens-details",
+    "--max-model-len",
+    "16384",
+    "--max-num-seqs",
+    "2",
+    "--max-num-batched-tokens",
+    "8192",
+    "--dtype",
+    "float16",
+    "--gpu-memory-utilization",
+    "0.5",
+    "--enforce-eager"
+  ],
+  "scope": "1x trace-window replay against stock vLLM with signals delivered to the PARK receiver."
+}

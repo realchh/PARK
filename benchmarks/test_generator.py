@@ -11,7 +11,7 @@ import urllib.request
 
 from emit_events import load_signals
 from busy_windows import busy_windows
-from generate_requests import History, http_client, load_requests, run
+from generate_requests import History, http_client, load_requests, read_completion_stream, run
 from run_replay import replay, window
 from mock_vllm import MockVLLM
 
@@ -104,6 +104,29 @@ class GeneratorTests(unittest.TestCase):
         best = busy_windows(sessions, hours=4 / 3600, step_min=1 / 60, top=2)
         self.assertEqual([(w['start'], w['sessions_sending'], w['requests']) for w in best],
                          [(2.0, 3, 4), (6.0, 1, 1)])  # a, b, c at 2-5 s; then 6-10 s holds the 9 s request
+
+    def test_streaming_replay_records_ttft_and_preserves_generated_tokens(self):
+        sessions, _ = load_requests(self.csv, drop_over=180)
+        log = io.StringIO()
+        result = run(sessions, http_client(self.url, stream=True),
+                     'test-model', speed=1e6, cap=180, log=log)
+        self.assertEqual((result['sent'], result['errors'], result['output_mismatch']), (4, 0, 0))
+        self.assertEqual(result['ttft_samples'], 4)
+        self.assertLessEqual(result['ttft_p50_ms'], result['ttft_p95_ms'])
+        records = [json.loads(line) for line in log.getvalue().splitlines()]
+        rounds = {r['round_index']: r for r in records if r['session_id'] == 'a'}
+        self.assertEqual([rounds[i]['cached_tokens'] for i in range(3)], [0, 112, 32])
+        for row in records:
+            self.assertEqual(row['returned_token_ids'], row['output_tokens'])
+            self.assertLessEqual(row['ttft_ms'], row['latency_ms'])
+
+    def test_stream_rejects_missing_tokens_and_truncated_response(self):
+        usage = b'data: {"usage":{"completion_tokens": 1}}\n'
+        token = b'data: {"choices":[{"token_ids":[123]}]}\n'
+        with self.assertRaisesRegex(ValueError, 'token IDs matching final usage'):
+            read_completion_stream([usage, b'data: [DONE]\n'], time.monotonic())
+        with self.assertRaisesRegex(ValueError, 'before \\[DONE\\]'):
+            read_completion_stream([token, usage], time.monotonic())
 
     def test_replay_shares_one_clock(self):
         sessions, _ = load_requests(self.csv, drop_over=180)

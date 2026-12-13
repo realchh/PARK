@@ -1,0 +1,1736 @@
+[
+  {
+    "time_s": 1274671.488,
+    "session": "codex:2af9614a-5f7a-fa02-d29b-e9c03e71c60a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 1275245.74,
+    "session": "codex:2af9614a-5f7a-fa02-d29b-e9c03e71c60a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 1275696.223,
+    "session": "codex:2af9614a-5f7a-fa02-d29b-e9c03e71c60a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 1280153.614,
+    "session": "codex:2af9614a-5f7a-fa02-d29b-e9c03e71c60a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 1280477.817,
+    "session": "codex:2af9614a-5f7a-fa02-d29b-e9c03e71c60a",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 3441916.523,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3444180.692,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3444549.603,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 3468515.129,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3468682.201,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3481020.4,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3481143.923,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3481207.964,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3484577.286,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3484671.082,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 3484768.823,
+    "session": "codex:fde269d6-cb06-1c47-d868-a9e307b74e55",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 7555697.19,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7556315.301,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7556641.585,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7556718.705,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7556775.328,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7557033.212,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7557311.259,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7557598.748,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7557872.654,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7558009.613,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7558209.897,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 7558742.365,
+    "session": "codex:c75cfde8-0907-de8c-427f-ea0ab8f4f3f3",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 9463624.196,
+    "session": "codex:e1ba2813-d6c2-4680-ffc8-3453f2cafcd5",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 9464003.889,
+    "session": "codex:e1ba2813-d6c2-4680-ffc8-3453f2cafcd5",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 9464034.398,
+    "session": "codex:3b237edd-13f5-2090-0c25-2d1e1bef9117",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 9464421.519,
+    "session": "codex:3b237edd-13f5-2090-0c25-2d1e1bef9117",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 10046102.452,
+    "session": "claude:b899e3fa-2abf-2268-43f6-809651fa9a6c",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 11321850.226,
+    "session": "codex:f5be249d-e3b7-eba8-cb28-52850dd935ec",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 11332722.46,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11333711.324,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11334532.263,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11338451.591,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11406552.049,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11406577.317,
+    "session": "codex:9f7175df-df57-1b32-4781-8f2da29f49ad",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 11406580.578,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11407595.152,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11407785.151,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 11409135.894,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11409157.254,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 11409163.908,
+    "session": "codex:f5be249d-e3b7-eba8-cb28-52850dd935ec",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 11409163.908,
+    "session": "codex:9f7175df-df57-1b32-4781-8f2da29f49ad",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 11409163.908,
+    "session": "claude:6f679254-2104-91ea-df58-91a628997c61",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 11409767.811,
+    "session": "codex:0673f9bd-512c-5fdd-51e9-76ba17687f2e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 11553673.085,
+    "session": "codex:f5be249d-e3b7-eba8-cb28-52850dd935ec",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 11553673.085,
+    "session": "codex:9f7175df-df57-1b32-4781-8f2da29f49ad",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 11553673.085,
+    "session": "claude:6f679254-2104-91ea-df58-91a628997c61",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 11553673.085,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 11553694.779,
+    "session": "claude:519f6fd2-32a0-cab2-edf1-1eaffdacfb67",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 11970045.918,
+    "session": "claude:6f679254-2104-91ea-df58-91a628997c61",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 11970045.918,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 11970045.918,
+    "session": "claude:f3e2d960-6c99-20c4-48dc-bc1927f74509",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 12061544.539,
+    "session": "codex:fe4ec28a-8c1f-93a5-6ce2-b99d428ad505",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 12061544.539,
+    "session": "claude:f3e2d960-6c99-20c4-48dc-bc1927f74509",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 12061544.539,
+    "session": "codex:9d2387d0-eb70-b6f6-3d88-65d6b4223fb8",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 12061627.58,
+    "session": "claude:48b0c027-b771-704d-3595-5d10b0489f08",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 12336464.874,
+    "session": "codex:3c7adab8-75bf-94fd-7891-3b088d94fb88",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 13036056.87,
+    "session": "claude:944f1321-3a01-7689-336f-72623a790026",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 13190254.118,
+    "session": "claude:f3e2d960-6c99-20c4-48dc-bc1927f74509",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 13190254.118,
+    "session": "codex:9d2387d0-eb70-b6f6-3d88-65d6b4223fb8",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 13190254.118,
+    "session": "claude:6dbc7c29-5884-8fd0-58d6-e5329b59126d",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 13783660.946,
+    "session": "codex:9d2387d0-eb70-b6f6-3d88-65d6b4223fb8",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 13783660.946,
+    "session": "claude:6dbc7c29-5884-8fd0-58d6-e5329b59126d",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 13783660.946,
+    "session": "claude:ce210f2d-20de-26a0-a3ef-980e75af3565",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14026218.255,
+    "session": "claude:6dbc7c29-5884-8fd0-58d6-e5329b59126d",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 14026218.255,
+    "session": "claude:ce210f2d-20de-26a0-a3ef-980e75af3565",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 14026218.255,
+    "session": "claude:f2eb62bb-fee6-a638-51dd-9102d2f89d0c",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14026318.779,
+    "session": "claude:7e2caa4f-c0fd-2e4b-cadd-1a13f04d93db",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14065465.672,
+    "session": "claude:654c345e-8d39-4cab-83e5-2afc1aeed2c7",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 14720051.974,
+    "session": "claude:ce210f2d-20de-26a0-a3ef-980e75af3565",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 14720051.974,
+    "session": "claude:f2eb62bb-fee6-a638-51dd-9102d2f89d0c",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 14720051.974,
+    "session": "claude:544f11b1-2230-1899-3ef2-4311342bf182",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14757207.145,
+    "session": "claude:f2eb62bb-fee6-a638-51dd-9102d2f89d0c",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 14757207.145,
+    "session": "claude:544f11b1-2230-1899-3ef2-4311342bf182",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 14757207.145,
+    "session": "claude:0cc38962-29f3-8662-4ee9-2b334e0431e6",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14757242.089,
+    "session": "claude:2fc6ca54-25f0-8499-44fd-3ffa5004fbea",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14889493.359,
+    "session": "claude:f7ffa4f0-99ee-4df3-f3c9-7e84ae03506c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 14889739.418,
+    "session": "claude:31bcebc5-2934-553f-75ae-b45da38ea856",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 14889791.653,
+    "session": "claude:f7ffa4f0-99ee-4df3-f3c9-7e84ae03506c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 14889995.117,
+    "session": "claude:f7ffa4f0-99ee-4df3-f3c9-7e84ae03506c",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 15421107.016,
+    "session": "claude:7848cc2b-0a4b-9ac7-d0bb-7b5e1ffa2f53",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 15438893.937,
+    "session": "claude:df5dc471-7704-ae92-e2b5-5d10b2c30c6d",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 15659042.247,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15659098.779,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15659125.415,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15659192.466,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15709121.807,
+    "session": "claude:cf427d0d-e2de-d40c-2218-bd6dd53fc3be",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 15734947.108,
+    "session": "codex:0acbc9b7-da5e-28d6-e0a3-b39b8451e7bb",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15735029.286,
+    "session": "codex:0acbc9b7-da5e-28d6-e0a3-b39b8451e7bb",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15735105.568,
+    "session": "codex:0acbc9b7-da5e-28d6-e0a3-b39b8451e7bb",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 15735120.974,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 15735201.509,
+    "session": "codex:0acbc9b7-da5e-28d6-e0a3-b39b8451e7bb",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 16414288.458,
+    "session": "claude:544f11b1-2230-1899-3ef2-4311342bf182",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 16414288.458,
+    "session": "claude:0cc38962-29f3-8662-4ee9-2b334e0431e6",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 16414288.458,
+    "session": "claude:4dbdb79b-0a78-3ac3-32b4-f5db3f9ec480",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 16414816.836,
+    "session": "claude:17004c2f-65fa-880f-8b37-1e808bd5c85e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 16652613.576,
+    "session": "codex:0acbc9b7-da5e-28d6-e0a3-b39b8451e7bb",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 16652674.696,
+    "session": "claude:27bd6d81-da55-fae0-46ea-4d31e4e69087",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 17126368.521,
+    "session": "claude:6bb69b70-e04a-018a-2e83-c8e5c284dbe8",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 17199749.104,
+    "session": "codex:25173f51-79e8-b195-1214-3bb472ada364",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 18151241.237,
+    "session": "codex:79dfe452-9cbd-8f91-0a54-ec5a62920d4a",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 18159620.185,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 18159620.185,
+    "session": "claude:0cc38962-29f3-8662-4ee9-2b334e0431e6",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 18159620.185,
+    "session": "claude:4dbdb79b-0a78-3ac3-32b4-f5db3f9ec480",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 18159620.185,
+    "session": "codex:c85062bc-974f-c1fd-a758-870b141ec9df",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 18176612.594,
+    "session": "claude:60ed5498-8db1-311e-47cc-5f39ae850476",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 18930021.999,
+    "session": "codex:79dfe452-9cbd-8f91-0a54-ec5a62920d4a",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 18930021.999,
+    "session": "codex:890aa058-6294-1e3f-adeb-4a4fdbbd9c7c",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 18930021.999,
+    "session": "claude:4dbdb79b-0a78-3ac3-32b4-f5db3f9ec480",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 18930021.999,
+    "session": "codex:c85062bc-974f-c1fd-a758-870b141ec9df",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 18930021.999,
+    "session": "codex:50c28f0e-f934-6eac-6c47-aee3a72dd9ce",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 19722887.511,
+    "session": "codex:79dfe452-9cbd-8f91-0a54-ec5a62920d4a",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 19722887.511,
+    "session": "codex:c85062bc-974f-c1fd-a758-870b141ec9df",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 19722887.511,
+    "session": "codex:50c28f0e-f934-6eac-6c47-aee3a72dd9ce",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 19722887.511,
+    "session": "codex:cc93000a-5db4-0ca3-29a4-d4adefb67035",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 19810046.138,
+    "session": "codex:28f01db3-93d8-f72d-7584-656f8e0d45b3",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 19810383.927,
+    "session": "claude:8774dbcf-ade7-33dd-bca6-8f5f54b0d0e4",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 19934929.428,
+    "session": "claude:689d51bb-c93f-8a17-2f30-593b4c6deeea",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 19935059.601,
+    "session": "codex:c515b49b-3ae1-9fe3-9c8c-de297f5acd00",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 19954333.101,
+    "session": "codex:cfee3bd5-c6a1-79ea-e3a8-075fdff45278",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20088004.941,
+    "session": "codex:50c28f0e-f934-6eac-6c47-aee3a72dd9ce",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 20088004.941,
+    "session": "codex:cc93000a-5db4-0ca3-29a4-d4adefb67035",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20088004.941,
+    "session": "claude:689d51bb-c93f-8a17-2f30-593b4c6deeea",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20088004.941,
+    "session": "codex:c515b49b-3ae1-9fe3-9c8c-de297f5acd00",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20115550.59,
+    "session": "codex:cc93000a-5db4-0ca3-29a4-d4adefb67035",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 20115550.59,
+    "session": "claude:689d51bb-c93f-8a17-2f30-593b4c6deeea",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 20115550.59,
+    "session": "codex:c515b49b-3ae1-9fe3-9c8c-de297f5acd00",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20115550.59,
+    "session": "claude:5e338fd5-f4f9-0fbd-88f1-a86540a8776c",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20115616.267,
+    "session": "claude:dd346930-9ba6-9290-778d-99e08cd0006d",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20116651.962,
+    "session": "claude:161d27e7-dea2-778e-1d76-79fca9c10dcc",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20116676.62,
+    "session": "claude:eb21f800-3bc1-8c7e-b7b8-d1c5d1054278",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20116811.816,
+    "session": "claude:c0a075e2-2b89-05de-0c12-1fd799d76b5a",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 20169713.878,
+    "session": "claude:785c0930-63d5-88b7-576b-f5cd2ac9700e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 20775558.412,
+    "session": "codex:c515b49b-3ae1-9fe3-9c8c-de297f5acd00",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 20775558.412,
+    "session": "claude:5e338fd5-f4f9-0fbd-88f1-a86540a8776c",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20775558.412,
+    "session": "claude:df9b0204-4ac0-f473-3d33-a749e628c3cb",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20775721.289,
+    "session": "claude:161d27e7-dea2-778e-1d76-79fca9c10dcc",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20775721.289,
+    "session": "claude:5e338fd5-f4f9-0fbd-88f1-a86540a8776c",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 20775721.289,
+    "session": "claude:df9b0204-4ac0-f473-3d33-a749e628c3cb",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 20775721.289,
+    "session": "codex:c3f88ec0-74b0-7b34-23a0-059c35364f21",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 20776054.931,
+    "session": "claude:41156363-6eda-8595-74f0-567a75099f31",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 20784722.903,
+    "session": "claude:be71dd69-744c-9200-7ee2-dd7312d9aadd",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21080593.186,
+    "session": "claude:bcca392b-b506-8297-ad38-93861ca71c7f",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21096565.998,
+    "session": "claude:7f95316d-41a7-9d88-c583-9e8b2d51b6c1",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21167138.068,
+    "session": "claude:6e6f6d11-7a5f-bd7e-8b4a-a40ddabe5090",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21289092.757,
+    "session": "codex:4a823aa8-e3fe-538d-e1df-fbdfd601f4ce",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21359317.441,
+    "session": "claude:340a694f-004e-7c40-6c5c-35f33665285f",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21363327.684,
+    "session": "claude:c8cbce4a-3ed5-ffc2-b431-83e4f2eae08d",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21363877.874,
+    "session": "claude:58adfc46-6ef3-33b9-92c2-39d0eb39dc5d",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 21590175.994,
+    "session": "claude:1efda103-a0fc-e1ae-2f49-cf254c8ea111",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 22489538.012,
+    "session": "claude:161d27e7-dea2-778e-1d76-79fca9c10dcc",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 22489538.012,
+    "session": "claude:df9b0204-4ac0-f473-3d33-a749e628c3cb",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 22489538.012,
+    "session": "codex:c3f88ec0-74b0-7b34-23a0-059c35364f21",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 22489538.012,
+    "session": "claude:5c33791a-a7fe-bc4f-bfcb-ce2ca6434b21",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 22489574.132,
+    "session": "claude:fa51af79-27e2-1e88-efcf-e349b1c19fae",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 22489680.283,
+    "session": "codex:ab9ffd9b-1c13-4ac1-4d01-20a0b13aadef",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 22489904.129,
+    "session": "codex:ab9ffd9b-1c13-4ac1-4d01-20a0b13aadef",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 22489939.658,
+    "session": "codex:ab9ffd9b-1c13-4ac1-4d01-20a0b13aadef",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 22491110.023,
+    "session": "codex:ab9ffd9b-1c13-4ac1-4d01-20a0b13aadef",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23165523.154,
+    "session": "codex:ab9ffd9b-1c13-4ac1-4d01-20a0b13aadef",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 23165960.632,
+    "session": "claude:80416664-5ae2-8867-bcc3-9c347537330a",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23221018.39,
+    "session": "claude:d1c41df6-5979-982c-2be8-a217468e2b96",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23227584.364,
+    "session": "claude:ee22b6fc-251a-59d0-50ab-ab682887ddde",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23237937.561,
+    "session": "claude:c1ff231d-87b6-e466-41ac-000a048d8408",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23238050.728,
+    "session": "claude:c1ff231d-87b6-e466-41ac-000a048d8408",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23317650.815,
+    "session": "codex:c3f88ec0-74b0-7b34-23a0-059c35364f21",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 23317650.815,
+    "session": "claude:5c33791a-a7fe-bc4f-bfcb-ce2ca6434b21",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 23317650.815,
+    "session": "claude:ee22b6fc-251a-59d0-50ab-ab682887ddde",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 23317849.489,
+    "session": "claude:884f4564-7ce4-fab0-d810-e27758e1feeb",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23467174.461,
+    "session": "claude:5c33791a-a7fe-bc4f-bfcb-ce2ca6434b21",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 23467174.461,
+    "session": "claude:ee22b6fc-251a-59d0-50ab-ab682887ddde",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 23467174.461,
+    "session": "claude:6676c70c-8ff6-579d-d4ab-c6535f5509bd",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 23674314.232,
+    "session": "claude:ee22b6fc-251a-59d0-50ab-ab682887ddde",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 23674314.232,
+    "session": "claude:6676c70c-8ff6-579d-d4ab-c6535f5509bd",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 23674314.232,
+    "session": "claude:fac8634b-78ca-d97a-7a3c-d92efa2f5448",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 23674529.628,
+    "session": "claude:70e22065-fa3e-693a-372c-258e5197d67e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23741469.556,
+    "session": "codex:5b308d25-0e93-bcf8-a2a7-0d25bfc2281d",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 23947381.431,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23947523.46,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23949605.309,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23950039.223,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23953562.816,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23953738.193,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23953747.853,
+    "session": "claude:038e761d-30ef-98e7-d99d-fc52767eafa1",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 23954131.207,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23954136.095,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 23954191.058,
+    "session": "claude:18db239e-bef7-fb9e-0c6b-26b01c229844",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24021647.441,
+    "session": "claude:6676c70c-8ff6-579d-d4ab-c6535f5509bd",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 24021647.441,
+    "session": "claude:fac8634b-78ca-d97a-7a3c-d92efa2f5448",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 24021647.441,
+    "session": "claude:520d773d-61f1-4f0d-ddd5-508c1d81eb2f",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24021661.543,
+    "session": "claude:fac8634b-78ca-d97a-7a3c-d92efa2f5448",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 24021661.543,
+    "session": "claude:61355777-3e65-b2cc-0a96-80ca377684a1",
+    "action": "gpu_to_ssd",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24021663.381,
+    "session": "claude:39eb6ab2-9256-ceb4-11f0-1493ccdfa2a1",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24021667.429,
+    "session": "claude:520d773d-61f1-4f0d-ddd5-508c1d81eb2f",
+    "action": "gpu_to_ssd",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24021775.76,
+    "session": "claude:61355777-3e65-b2cc-0a96-80ca377684a1",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24021828.737,
+    "session": "claude:39eb6ab2-9256-ceb4-11f0-1493ccdfa2a1",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24022028.475,
+    "session": "claude:520d773d-61f1-4f0d-ddd5-508c1d81eb2f",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24028310.562,
+    "session": "claude:4125c2cf-b768-da1b-a6a2-c511a40ac96e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24044988.591,
+    "session": "claude:61817974-8c76-1f9e-b909-ab58e9a7b364",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24058035.199,
+    "session": "claude:e79e1cb4-f1a1-22f1-fbf4-e51b0ce24b98",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24058148.598,
+    "session": "claude:5e0ef4a8-1532-7c15-8370-295e5af10cfd",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24066609.717,
+    "session": "claude:753fa6f3-caf8-2fde-2da5-751adf840783",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24127154.155,
+    "session": "codex:00031494-b05c-debc-285b-9d67fcbbc308",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24138248.531,
+    "session": "claude:7894e3b2-ab35-8747-49aa-7f6ed2964f45",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24347821.288,
+    "session": "claude:5d05ac41-9749-718b-f68c-1607e539deed",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24347913.876,
+    "session": "claude:a2bfcf51-9614-7968-2565-1f09d06f6eaa",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24348026.987,
+    "session": "claude:ce883a34-79e7-e597-4c3d-7b4978019cab",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24348066.189,
+    "session": "claude:8fc1fa64-d91f-ccf5-84a1-9ed3372731a2",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24348906.134,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 24348944.318,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 24349266.873,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 24349289.47,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 24531043.637,
+    "session": "claude:5d05ac41-9749-718b-f68c-1607e539deed",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 24531043.637,
+    "session": "claude:e5aa75ef-7c8c-8bf5-7956-96cd814d207b",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24531105.467,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24531205.133,
+    "session": "claude:8c052e36-ba2e-a6ec-1e92-378135371a2b",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24535111.211,
+    "session": "claude:dbc2803c-7f34-eac3-3042-00ee25616978",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24549262.144,
+    "session": "claude:8b462975-fa8b-51d2-bbb0-93784841f429",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24697330.243,
+    "session": "claude:fc4e0764-8d11-041e-b532-b9ef1a513958",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24716342.628,
+    "session": "claude:3436d00c-3b9b-c28f-3345-7006cd98f0e5",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24716641.762,
+    "session": "codex:94a5ca14-b048-5dc8-9914-edb06b1e8874",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24744212.775,
+    "session": "codex:9fa75cb2-e641-d730-6497-437aa15e48eb",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24744612.727,
+    "session": "claude:48c52121-bab3-b2cd-8b42-1a24ad363f79",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24814222.724,
+    "session": "codex:b571943d-483c-6e4b-db60-f610b0747069",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24815539.71,
+    "session": "claude:5d05ac41-9749-718b-f68c-1607e539deed",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 24815539.71,
+    "session": "claude:e5aa75ef-7c8c-8bf5-7956-96cd814d207b",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 24815539.71,
+    "session": "claude:70fe7395-e001-322b-d827-671bb2a4c2b9",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24821774.039,
+    "session": "claude:30e6b50c-b3a3-9706-357a-be2bdb848f52",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 24823662.581,
+    "session": "codex:c1fce421-5426-1f12-730c-5e479bba28d3",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 24956404.514,
+    "session": "claude:17cbac51-5f66-c6b0-670e-59561131ea59",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25027630.283,
+    "session": "claude:d664c868-150b-33c9-ec34-711bc9b9321d",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25028775.318,
+    "session": "claude:887180b2-ede8-5651-5233-9c4fb076f2a6",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25173143.468,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 25173143.468,
+    "session": "claude:e5aa75ef-7c8c-8bf5-7956-96cd814d207b",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 25173143.468,
+    "session": "claude:70fe7395-e001-322b-d827-671bb2a4c2b9",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 25173143.468,
+    "session": "claude:0f207e30-63b3-d54c-a72d-1b5b9e27c2f2",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25219428.463,
+    "session": "claude:99f47176-5439-e64a-8098-72ca857a5f16",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25219623.123,
+    "session": "claude:845e49ac-5ea2-c05d-7b6a-d876f991cf87",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25275208.88,
+    "session": "codex:235c5f79-c218-647d-6b76-c55978cd8c67",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25354204.866,
+    "session": "codex:3a131ead-2cdb-5874-f7f0-cdda517b8b40",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 25361314.877,
+    "session": "codex:3a131ead-2cdb-5874-f7f0-cdda517b8b40",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25362048.073,
+    "session": "claude:4ea95c09-8766-fea0-8597-047c15a796a5",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25433681.968,
+    "session": "codex:0d6db6bc-4c4c-8599-54e5-70345b41ad92",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 25433681.968,
+    "session": "claude:70fe7395-e001-322b-d827-671bb2a4c2b9",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 25433681.968,
+    "session": "claude:0f207e30-63b3-d54c-a72d-1b5b9e27c2f2",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 25433681.968,
+    "session": "codex:2f3ebada-16e1-d318-8467-e0f6aca19749",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25434155.251,
+    "session": "codex:780e2170-6eec-9233-bcd4-abf54ce2a3aa",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25465921.572,
+    "session": "claude:95d51766-986a-e0da-aedc-5b20eb5d266e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25587568.446,
+    "session": "claude:2df9c6f0-f4b7-d7df-cc01-10e5883503d3",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25608961.434,
+    "session": "codex:6f6636bf-251b-83e5-165a-80d41e78ce80",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25866439.328,
+    "session": "codex:359e7cab-bc10-2b27-edd2-2f7f9802cd6c",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 25867150.426,
+    "session": "claude:47a1c934-9d91-ce89-282a-bdb259c56aba",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 25904329.773,
+    "session": "claude:3c17a3b1-709b-9bd6-d707-39c2ca50cdbd",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 25904426.951,
+    "session": "claude:3c17a3b1-709b-9bd6-d707-39c2ca50cdbd",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26061910.859,
+    "session": "claude:7caac8a6-2882-f01f-22ad-f1ae54678d37",
+    "action": "gpu_to_deleted",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 26061998.89,
+    "session": "codex:9d1596c1-68ab-5b98-ccd0-957bc8ab6d6c",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26089217.644,
+    "session": "claude:0f207e30-63b3-d54c-a72d-1b5b9e27c2f2",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 26089217.644,
+    "session": "codex:2f3ebada-16e1-d318-8467-e0f6aca19749",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 26089217.644,
+    "session": "claude:ae870737-c224-9f64-dca8-8b88772c5646",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 26089280.896,
+    "session": "codex:693e1e74-d49b-f658-10b9-94c0542fe77a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26089295.665,
+    "session": "codex:693e1e74-d49b-f658-10b9-94c0542fe77a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26089334.988,
+    "session": "codex:693e1e74-d49b-f658-10b9-94c0542fe77a",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26089351.583,
+    "session": "codex:693e1e74-d49b-f658-10b9-94c0542fe77a",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26106090.587,
+    "session": "claude:f6ad5ba7-425b-2667-4721-3dfc6ec54094",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26106095.384,
+    "session": "claude:f6ad5ba7-425b-2667-4721-3dfc6ec54094",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26106112.713,
+    "session": "claude:f6ad5ba7-425b-2667-4721-3dfc6ec54094",
+    "action": "gpu_to_deleted",
+    "reason": "history_invalidation"
+  },
+  {
+    "time_s": 26106422.471,
+    "session": "claude:f6ad5ba7-425b-2667-4721-3dfc6ec54094",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26121604.752,
+    "session": "claude:4d0c5afb-9388-7250-1284-796fa53c1d8e",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26122381.754,
+    "session": "codex:359e7cab-bc10-2b27-edd2-2f7f9802cd6c",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 26122381.754,
+    "session": "codex:2f3ebada-16e1-d318-8467-e0f6aca19749",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 26122381.754,
+    "session": "claude:ae870737-c224-9f64-dca8-8b88772c5646",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 26122381.754,
+    "session": "codex:f694d455-d4f9-ed8d-5fe4-4af5683d8f9d",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 26122598.22,
+    "session": "claude:f0bd69c0-f0f5-b293-54ef-1c1eb2bca2bf",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26138234.762,
+    "session": "codex:309cda8b-0983-62c8-3174-5c2531dbb995",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26155685.75,
+    "session": "codex:a538dc91-5b9b-42ae-fc7a-8ee51fe4f353",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26173568.451,
+    "session": "codex:359e7cab-bc10-2b27-edd2-2f7f9802cd6c",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 26173568.451,
+    "session": "claude:ae870737-c224-9f64-dca8-8b88772c5646",
+    "action": "ssd_to_deleted",
+    "reason": "ssd_pressure"
+  },
+  {
+    "time_s": 26173568.451,
+    "session": "codex:f694d455-d4f9-ed8d-5fe4-4af5683d8f9d",
+    "action": "cpu_to_ssd",
+    "reason": "cpu_pressure"
+  },
+  {
+    "time_s": 26173568.451,
+    "session": "codex:0d20fe7d-2307-5f7e-3b87-ea03dcf6bc60",
+    "action": "gpu_to_cpu",
+    "reason": "gpu_pressure"
+  },
+  {
+    "time_s": 26173738.409,
+    "session": "codex:a9393ca7-24d0-1505-0446-fbebc1cfc5e5",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26174589.694,
+    "session": "codex:9fdd0f79-5e9f-fff3-871b-26b02d230cdb",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26199189.769,
+    "session": "codex:fc9be95a-f72b-3f30-8ea9-5d204bfcda20",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26214345.15,
+    "session": "codex:46fa9f55-4f93-4d3c-42a9-a8f8475bbad5",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  },
+  {
+    "time_s": 26216565.189,
+    "session": "codex:02b692cb-f433-89bd-713d-47a7af11e317",
+    "action": "gpu_to_deleted",
+    "reason": "shared_close_hint"
+  }
+]

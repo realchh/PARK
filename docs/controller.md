@@ -230,8 +230,11 @@ space. Background GPU prefetch is suppressed while a GPU demand hold exists.
 Reserve/admit the demand request and clear its hold on
 the adapter's serialized control loop: after admission, call
 `pressure('gpu', 0, snapshot=current_engine_snapshot)` to install the new usage
-and clear the hold atomically before background prefetch can run. Reclamation waits for completion before
-selecting another victim; shared-reference releases may free no capacity.
+and clear the hold atomically before background prefetch can run. Reclamation
+tries eligible victims in priority order and skips proposals blocked by a prior
+rejection. Each reclamation pass stops at the first action it can issue. The
+controller uses authoritative feedback to determine how much capacity was freed.
+A shared-reference release may free no capacity.
 
 A timeout requests cancellation; it never assumes a transfer stopped or frees
 memory without acknowledgement. The adapter must recover/reconcile stuck work.

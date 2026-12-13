@@ -474,6 +474,40 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.observe(snap), [])
         self.assertEqual(len(self.controller.pending_actions), 1)
 
+    def test_pressure_tries_next_victim_after_rejected_demotion(self):
+        backend = FakeBackend(gpu_bytes=300, cpu_bytes=300,
+                              caches=[cache(sid, 'gpu') for sid in ('a', 'b', 'c')])
+        snapshot = backend.snapshot()
+        self.controller.observe(snapshot)
+        first, = self.controller.pressure('gpu', 100)
+        self.assertEqual((first.kind, first.session_id), ('demote', 'a'))
+
+        second, = self.controller.complete(ActionResult(first.action_id, 'rejected'), snapshot)
+        self.assertEqual((second.kind, second.session_id), ('demote', 'b'))
+        self.assertEqual(self.controller.tick(), [])
+        self.assertEqual(self.controller.pending_actions, (second,))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+
+        result, snapshot = backend.accept(second)
+        self.controller.complete(result, snapshot)
+        result, snapshot = backend.finish(second.action_id)
+        self.assertEqual(self.controller.complete(result, snapshot), [])
+        self.assertEqual(self.controller.available_bytes('gpu'), 100)
+
+    def test_pressure_tries_next_victim_after_rejected_prefetch_cancellation(self):
+        backend = FakeBackend(gpu_bytes=200, cpu_bytes=200, caches=[cache(), cache('b', 'gpu')])
+        self.controller.observe(backend.snapshot())
+        prefetch, = self.controller.handle(self.event('typing'))
+        result, snapshot = backend.accept(prefetch)
+        self.controller.complete(result, snapshot)
+        self.assertEqual(self.controller.handle(self.event('typing', sid='b')), [])
+        cancel, = self.controller.pressure('gpu', 100)
+        self.assertEqual((cancel.kind, cancel.cancels_action_id), ('cancel', prefetch.action_id))
+
+        demote, = self.controller.complete(ActionResult(cancel.action_id, 'rejected'), snapshot)
+        self.assertEqual((demote.kind, demote.session_id), ('demote', 'b'))
+        self.assertEqual(self.controller.pending_actions, (prefetch, demote))
+
     def test_oversized_prefetch_does_not_evict_useful_gpu_residents(self):
         victim = replace(cache('v', 'gpu'), tokens=50, size_bytes=50)
         b = FakeBackend(gpu_bytes=50, cpu_bytes=100, caches=[cache(), victim])

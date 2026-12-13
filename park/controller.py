@@ -304,13 +304,14 @@ class Controller:
 
     def _cancel(self, action, reason, actions):
         if action.action_id in self._cancelling:
-            return
+            return None
         # Identity survives cache invalidation or a snapshot dropping the old entry.
         c = self._entry(action) or CacheEntry(action.session_id, action.context_version,
                  action.cache_key, action.tokens, action.size_bytes, frozenset({action.source or 'gpu'}))
         a = self._emit(c, 'cancel', None, None, reason, actions, cancels=action.action_id)
         if a:
             self._cancelling.add(action.action_id)
+        return a
 
     def _can_demote_to(self, c, target):
         held_bytes, _ = self._pressure.get(target, (0, ()))
@@ -362,16 +363,17 @@ class Controller:
             if prefetch_probability is not None and probability >= prefetch_probability:
                 continue
             candidates.append(((probability, c.last_used_at, c.session_id), c, inflight))
-        if candidates:
-            _, c, inflight = min(candidates, key=lambda x: x[0])
+        for _, c, inflight in sorted(candidates, key=lambda x: x[0]):
             if inflight:
-                self._cancel(inflight, 'gpu_pressure', actions)
+                proposal = self._cancel(inflight, 'gpu_pressure', actions)
             elif tier == 'gpu':
-                self._demote(c, 'gpu_pressure', actions)
+                proposal = self._demote(c, 'gpu_pressure', actions)
             elif tier == 'cpu' and self._can_demote_to(c, 'ssd'):
-                self._emit(c, 'demote', 'cpu', 'ssd', 'cpu_pressure', actions)
+                proposal = self._emit(c, 'demote', 'cpu', 'ssd', 'cpu_pressure', actions)
             else:
-                self._emit(c, 'release', tier, None, tier + '_pressure', actions)
+                proposal = self._emit(c, 'release', tier, None, tier + '_pressure', actions)
+            if proposal is not None:
+                break
         self.stats['capacity_waits'] += 1
         return False  # Source capacity stays occupied until the engine confirms completion.
 

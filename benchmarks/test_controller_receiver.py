@@ -1,9 +1,14 @@
 from dataclasses import asdict
+import json
+import socket
+from threading import Thread
 import unittest
+from unittest.mock import patch
+from urllib.request import urlopen
 
 from park import CacheEntry, Controller, HeuristicConfig
 from park.fake_backend import FakeBackend, ManualClock
-from park.receiver import Router
+from park.receiver import ControllerServer, Handler, Router
 
 
 class Costs:
@@ -47,6 +52,25 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(self.router.dispatch('POST', '/events', body)['actions'], [])
         self.assertIsNone(self.controller.snapshot)
         self.assertEqual(self.router.dispatch('GET', '/status')['engine_snapshot_revision'], None)
+
+    def test_idle_connection_and_partial_headers_time_out(self):
+        self.assertEqual(Handler.timeout, 5)
+        with patch.object(Handler, 'timeout', 0.1), \
+                ControllerServer(('127.0.0.1', 0), self.router) as server:
+            worker = Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
+            worker.start()
+            try:
+                for partial in (b'', b'GET /status HTTP/1.1\r\nHost: localhost\r\n'):
+                    with self.subTest(partial=partial), \
+                            socket.create_connection(server.server_address, timeout=2) as stalled:
+                        if partial:
+                            stalled.sendall(partial)
+                        self.assertEqual(stalled.recv(1), b'')
+                with urlopen(f'http://127.0.0.1:{server.server_port}/status', timeout=2) as response:
+                    self.assertEqual(json.load(response)['pending_actions'], 0)
+            finally:
+                server.shutdown()
+                worker.join()
 
     def test_reject_bad_routes_and_extra_oracle_fields(self):
         for path, body in [('/wrong', {}), ('/engine/events', dict(kind='typing')),

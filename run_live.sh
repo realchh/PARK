@@ -60,9 +60,10 @@ if [[ "$PREFETCH_CHECK" == 1 ]]; then
   if (( PREFETCH_PREFIX < 1 || PREFETCH_PREFIX + 2 > CAP )); then
     echo "The prefetch check needs a positive prefix and room for two more tokens." >&2; exit 2
   fi
-  # Leave enough GPU pages for one max-context request. Disjoint fill prompts
-  # can then evict the test prefix while the CPU copy remains available.
-  ADAPTER_GPU_BYTES=$(((MAX_MODEL_LEN + 128) * 56 * 1024))
+  # Limit the engine's cache to roughly one request so the fill prompt evicts
+  # the test prefix. Keep the normal PARK budget so this check exercises
+  # restoration, with vLLM handling natural eviction of the fill prompt.
+  CHECK_GPU_KV_BYTES=$(((MAX_MODEL_LEN + 128) * 56 * 1024))
 fi
 
 [[ -n "$VLLM_PYTHON" ]] || {
@@ -158,9 +159,9 @@ VLLM_CMD=(env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_INDEX"
   --kv-events-config "$KV_EVENTS")
 [[ "$ENFORCE_EAGER" == 1 ]] && VLLM_CMD+=(--enforce-eager)
 if [[ "$ENABLE_YARN" == 1 ]]; then
-  VLLM_CMD+=(--hf-overrides '{"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
+  VLLM_CMD+=(--hf-overrides '{"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
 fi
-if [[ "$PREFETCH_CHECK" == 1 ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$ADAPTER_GPU_BYTES"); fi
+if [[ "$PREFETCH_CHECK" == 1 ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$CHECK_GPU_KV_BYTES"); fi
 
 start_bg "$OUT/controller.log" \
   "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" \

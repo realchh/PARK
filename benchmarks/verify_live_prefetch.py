@@ -26,20 +26,23 @@ def request_json(url, body=None):
 
 
 def counters(url):
-    result = {'prompt_tokens': None, 'host_cached_tokens': None, 'load_bytes': 0}
+    result = {'prompt_tokens': None, 'host_cached_tokens': None, 'device_cached_tokens': None, 'load_bytes': 0}
     for family in text_string_to_metric_families(get(url).decode()):
         for sample in family.samples:
             if sample.name == 'vllm:prompt_tokens_total':
                 key = 'prompt_tokens'
-            elif sample.name == 'vllm:prompt_tokens_cached_by_source_total' and sample.labels.get('source') == 'host':
-                key = 'host_cached_tokens'
+            elif sample.name == 'vllm:prompt_tokens_cached_by_source_total':
+                source = sample.labels.get('source')
+                if source not in ('host', 'device'):
+                    continue
+                key = f'{source}_cached_tokens'
             elif sample.name == 'vllm:kv_offload_load_bytes_total':
                 key = 'load_bytes'
             else:
                 continue
             result[key] = (result[key] or 0) + int(sample.value)
-    if result['prompt_tokens'] is None or result['host_cached_tokens'] is None:
-        raise RuntimeError('vLLM is missing prompt-token or host-cache counters.')
+    if None in result.values():
+        raise RuntimeError('vLLM is missing prompt-token or per-tier cache-hit counters.')
     return result
 
 
@@ -121,15 +124,23 @@ def verify(args, report):
 
     after = wait_for(
         lambda: counters(metrics_url),
-        lambda m: m['prompt_tokens'] > before['prompt_tokens'] and m['load_bytes'] > before['load_bytes'],
-        'vLLM prompt and transfer counters', args.timeout,
+        lambda m: (
+            m['prompt_tokens'] - before['prompt_tokens'] >= args.prefix_tokens + 1
+            and m['load_bytes'] > before['load_bytes']
+            and sum(m[key] - before[key] for key in ('host_cached_tokens', 'device_cached_tokens')) >= cold['tokens']
+        ),
+        'vLLM prompt, tier-hit, and transfer counters', args.timeout,
     )
     delta = {key: after[key] - before[key] for key in before}
     report.update(metrics_after=after, metric_delta=delta)
     if delta['prompt_tokens'] != args.prefix_tokens + 1:
         raise RuntimeError('The metrics window must contain only the prefetch warmup request.')
-    if delta['host_cached_tokens'] < args.prefix_tokens or delta['load_bytes'] < cold['size_bytes']:
-        raise RuntimeError('vLLM did not report restoration of the full prefix from CPU.')
+    host_tokens = delta['host_cached_tokens']
+    device_tokens = delta['device_cached_tokens']
+    bytes_per_token = cold['size_bytes'] // cold['tokens']
+    if (host_tokens <= 0 or device_tokens < 0 or host_tokens + device_tokens != cold['tokens']
+            or delta['load_bytes'] < host_tokens * bytes_per_token):
+        raise RuntimeError('vLLM did not account for every reused token and all CPU load bytes.')
 
 
 def main():

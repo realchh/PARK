@@ -661,7 +661,8 @@ Use the vLLM 0.35 environment that provides the adapter's KV event schema and
 tier-specific counters. The launcher starts a dedicated engine, primes one
 session, and uses a disjoint request to evict its GPU copy while keeping its CPU
 copy. A typing signal then triggers a PARK prefetch with no foreground requests
-in the measurement window.
+in the measurement window. The engine's GPU cache is constrained for this
+check, while PARK uses its normal budget to let vLLM evict the fill prompt.
 
 ```bash
 PREFETCH_CHECK=1 CAP=2048 MAX_MODEL_LEN=2048 \
@@ -669,20 +670,25 @@ PREFETCH_CHECK=1 CAP=2048 MAX_MODEL_LEN=2048 \
   VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
 ```
 
-For a YaRN check beyond the original 16K curve, add `MODE=yarn`, set
-`PREFETCH_PREFIX=20480`, and use `CAP=24576 MAX_MODEL_LEN=24576`. Use a
-separate output directory and a CPU budget that can hold both the primed
-prefix and the fill prompt. For example, set `CPU_BYTES=4294967296`.
+For an isolated YaRN check beyond the native 32K context, run
+
+```bash
+MODE=yarn PREFETCH_CHECK=1 PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960 \
+  CPU_BYTES=6442450944 OUT=results/prefetch-verification-yarn-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
 The launcher selects the measured `yarn-128k` profile from
 `results/extended-full-01` when YaRN is enabled and checks the replay cap
 before launching vLLM.
 
 `prefetch-verification.json` records the session's cache state before and
 after, PARK's result counters, and vLLM's counter deltas. Success requires
-one completed prefetch, the original cache key back on GPU, enough
-host-sourced prefix hits and load bytes to cover the prefix, and prompt
-traffic consistent with only the verification warmup. The check exercises the
-CPU route with an isolated measurement window.
+one completed prefetch and the original cache key back on GPU. Host and
+device cache hits must account for the full prefix, and load bytes must
+cover the host hits. A few blocks can remain on the device after the fill
+request, so the report records those separately. The prompt-token delta
+must also match the one verification warmup.
 
 ## Dataset-aware logical replay pilot
 

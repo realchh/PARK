@@ -1,0 +1,74 @@
+{
+  "session_id": "park-verify-d0b1205b9c394f889476c3fef4fb057f",
+  "prefix_tokens": 20480,
+  "controller": {
+    "calibration_id": "yarn-128k:42ffdbf405f2921e",
+    "calibration_profile": "yarn-128k",
+    "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "max_calibrated_tokens": 130816,
+    "engine_snapshot_revision": 1,
+    "pending_actions": 0,
+    "stats": {}
+  },
+  "primed": {
+    "session_id": "park-verify-d0b1205b9c394f889476c3fef4fb057f",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu",
+      "gpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262526.996623075
+  },
+  "before_prefetch": {
+    "session_id": "park-verify-d0b1205b9c394f889476c3fef4fb057f",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262526.996623075
+  },
+  "metrics_before": {
+    "prompt_tokens": 45183,
+    "host_cached_tokens": 0,
+    "load_bytes": 0
+  },
+  "completion_ms": 408.41451892629266,
+  "controller_stats_after": {
+    "issued_prefetch": 1,
+    "result_completed": 1,
+    "result_prefetch_completed": 1
+  },
+  "after_prefetch": {
+    "session_id": "park-verify-d0b1205b9c394f889476c3fef4fb057f",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu",
+      "gpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262532.493108992
+  },
+  "metrics_after": {
+    "prompt_tokens": 65664,
+    "host_cached_tokens": 20416,
+    "load_bytes": 1170735104
+  },
+  "metric_delta": {
+    "prompt_tokens": 20481,
+    "host_cached_tokens": 20416,
+    "load_bytes": 1170735104
+  },
+  "status": "failed",
+  "error": "vLLM did not report restoration of the full prefix from CPU."
+}

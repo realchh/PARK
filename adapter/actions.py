@@ -75,14 +75,13 @@ class ActionExecutor:
         if action.kind == 'prefetch':
             if action.target != 'gpu':
                 return ActionResult(action.action_id, 'rejected', 'prefetch_target_must_be_gpu')
+            medium = {'cpu': 'CPU', 'ssd': 'STORAGE'}.get(action.source)
+            if medium is None:
+                return ActionResult(action.action_id, 'rejected', 'prefetch_source_must_be_cpu_or_ssd')
             if 'gpu' in entry.tiers:
-                self.pending[action.action_id] = PendingAction(action, self.clock())
-                return ActionResult(action.action_id, 'accepted', 'already_on_gpu')
-            return self._start_warm(action, kv_transfer_params={
-                'kv_load_tiers': [
-                    {'medium': 'CPU', 'locality': 'LOCAL'},
-                    {'medium': 'STORAGE', 'locality': 'LOCAL'},
-                ],
+                return ActionResult(action.action_id, 'rejected', 'already_gpu_resident')
+            return self._start_warm(action, prefix_tokens=action.tokens, kv_transfer_params={
+                'kv_load_tiers': [{'medium': medium, 'locality': 'LOCAL'}],
             })
         if action.kind == 'retain':
             if not self.engine.enable_kv_hints:
@@ -156,6 +155,11 @@ class ActionExecutor:
                 return ActionResult(action.action_id, 'rejected', f'warmup_http_error:{exc}')
             if self._warm_finished_as_aborted(response):
                 return ActionResult(action.action_id, 'cancelled', 'warmup_aborted')
+            if action.kind == 'prefetch':
+                usage = response.body.get('usage') or {}
+                cached = (usage.get('prompt_tokens_details') or {}).get('cached_tokens')
+                if type(cached) is not int or cached < action.tokens:
+                    return ActionResult(action.action_id, 'rejected', 'prefetch_cache_reuse_unconfirmed')
         entry = self.index.session_entry(action.session_id)
         if not self._entry_matches(action, entry):
             return ActionResult(action.action_id, 'rejected', 'prefetch_prefix_changed')

@@ -5,24 +5,24 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # ── editable config ──────────────────────────────────────────────────────────
-MODE=smoke                          # smoke | ssd | yarn  (presets below; overrides win)
+MODE=${MODE:-smoke}                  # smoke | ssd | yarn
 
 PYTHON=python3                      # park / adapter / replay
 VLLM_ROOT=../vllm                   # local vLLM tree
-VLLM_PYTHON=                        # empty → $VLLM_ROOT/.venv/bin/python if present, else $PYTHON
+VLLM_PYTHON=${VLLM_PYTHON:-}        # empty → $VLLM_ROOT/.venv/bin/python if present, else $PYTHON
 
-MODEL=Qwen/Qwen2.5-Coder-7B         # HF id or local snapshot path
-GPU_INDEX=0
+MODEL=${MODEL:-Qwen/Qwen2.5-Coder-7B} # HF ID or local snapshot path
+GPU_INDEX=${GPU_INDEX:-0}
 GPU_MEM_UTIL=0.5
 MAX_NUM_SEQS=2
 DTYPE=float16
 ENFORCE_EAGER=1                     # 1/0
 
-VLLM_PORT=8000
-CONTROLLER_PORT=8765
-ADAPTER_PORT=8010
+VLLM_PORT=${VLLM_PORT:-8000}
+CONTROLLER_PORT=${CONTROLLER_PORT:-8765}
+ADAPTER_PORT=${ADAPTER_PORT:-8010}
 
-CPU_BYTES=$((16 * 1024 ** 3))       # OffloadingConnector + adapter CPU capacity
+CPU_BYTES=${CPU_BYTES:-$((16 * 1024 ** 3))} # OffloadingConnector + adapter CPU capacity
 ADAPTER_GPU_BYTES=$((8 * 1024 ** 3)) # adapter-reported GPU KV budget (edit to match machine)
 SSD_BYTES=$((50 * 1024 ** 3))       # adapter-reported SSD budget when ENABLE_SSD=1
 SSD_ROOT=                           # empty → mktemp under ./results; else use this path
@@ -33,23 +33,37 @@ HOURS=0.1666666667                  # 10 trace minutes
 SPEED=1
 SESSIONS=                           # empty → all sessions in the window
 SEED=0
-CAP=                                # empty → set by MODE
+CAP=${CAP:-}                        # empty → set by MODE
 KEEP_LONG=0                         # 1/0
 DELAY_MS=0
 CALIBRATION_ROOT=results
-OUT=                                # empty → results/live-YYYYmmdd-HHMMSS
+OUT=${OUT:-}                        # empty → results/live-YYYYmmdd-HHMMSS
+PREFETCH_CHECK=${PREFETCH_CHECK:-0}  # 1 → isolated CPU prefetch verification instead of trace replay
+PREFETCH_PREFIX=${PREFETCH_PREFIX:-1024}
 
 ENABLE_SSD=                         # empty → set by MODE (0/1)
 ENABLE_YARN=                        # empty → set by MODE (0/1)
-MAX_MODEL_LEN=                      # empty → set by MODE
+MAX_MODEL_LEN=${MAX_MODEL_LEN:-}    # empty → set by MODE
 # ── end config ───────────────────────────────────────────────────────────────
 
 case "$MODE" in
   smoke) : "${ENABLE_SSD:=0}"; : "${ENABLE_YARN:=0}"; : "${CAP:=16384}"; : "${MAX_MODEL_LEN:=16384}" ;;
   ssd)   : "${ENABLE_SSD:=1}"; : "${ENABLE_YARN:=0}"; : "${CAP:=16384}"; : "${MAX_MODEL_LEN:=16384}" ;;
-  yarn)  : "${ENABLE_SSD:=0}"; : "${ENABLE_YARN:=1}"; : "${CAP:=130816}"; : "${MAX_MODEL_LEN:=130816}" ;;
+  yarn)  : "${ENABLE_SSD:=0}"; : "${ENABLE_YARN:=1}"; : "${CAP:=130816}"; : "${MAX_MODEL_LEN:=131072}" ;;
   *) echo "MODE must be smoke|ssd|yarn (got $MODE)" >&2; exit 2 ;;
 esac
+
+PROFILE=legacy
+if [[ "$ENABLE_YARN" == 1 ]]; then PROFILE=yarn-128k; fi
+if (( CAP < 2 || CAP > MAX_MODEL_LEN )); then echo "Invalid replay cap for the model context." >&2; exit 2; fi
+if [[ "$PREFETCH_CHECK" == 1 ]]; then
+  if (( PREFETCH_PREFIX < 1 || PREFETCH_PREFIX + 2 > CAP )); then
+    echo "The prefetch check needs a positive prefix and room for two more tokens." >&2; exit 2
+  fi
+  # Leave enough GPU pages for one max-context request. Disjoint fill prompts
+  # can then evict the test prefix while the CPU copy remains available.
+  ADAPTER_GPU_BYTES=$(((MAX_MODEL_LEN + 128) * 56 * 1024))
+fi
 
 [[ -n "$VLLM_PYTHON" ]] || {
   if [[ -x "$VLLM_ROOT/.venv/bin/python" ]]; then VLLM_PYTHON=$VLLM_ROOT/.venv/bin/python
@@ -144,17 +158,21 @@ VLLM_CMD=(env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_INDEX"
   --kv-events-config "$KV_EVENTS")
 [[ "$ENFORCE_EAGER" == 1 ]] && VLLM_CMD+=(--enforce-eager)
 if [[ "$ENABLE_YARN" == 1 ]]; then
-  VLLM_CMD+=(--hf-overrides '{"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
+  VLLM_CMD+=(--hf-overrides '{"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
 fi
-
-start_bg "$OUT/vllm.log" "${VLLM_CMD[@]}"
-wait_http "http://127.0.0.1:$VLLM_PORT/v1/models" vllm 600 "${PIDS[-1]}"
+if [[ "$PREFETCH_CHECK" == 1 ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$ADAPTER_GPU_BYTES"); fi
 
 start_bg "$OUT/controller.log" \
-  "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" --calibration-root "$CALIBRATION_ROOT"
+  "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" \
+  --calibration-root "$CALIBRATION_ROOT" --profile "$PROFILE" --max-prefix-tokens "$CAP"
 wait_http "http://127.0.0.1:$CONTROLLER_PORT/status" controller 60 "${PIDS[-1]}"
-CALIBRATION_ID=$(curl -sf "http://127.0.0.1:$CONTROLLER_PORT/status" | "$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["calibration_id"])')
+curl -fsS --max-time 5 "http://127.0.0.1:$CONTROLLER_PORT/status" >"$OUT/controller-startup.json"
+CALIBRATION_ID=$("$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["calibration_id"])' <"$OUT/controller-startup.json")
+MODEL_REVISION=$("$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["model_revision"])' <"$OUT/controller-startup.json")
 echo "calibration_id=$CALIBRATION_ID"
+VLLM_CMD+=(--revision "$MODEL_REVISION")
+start_bg "$OUT/vllm.log" "${VLLM_CMD[@]}"
+wait_http "http://127.0.0.1:$VLLM_PORT/v1/models" vllm 600 "${PIDS[-1]}"
 
 PROBE_SESSION=$("$PYTHON" -c 'import uuid; print(f"park-readiness-{uuid.uuid4().hex}")')
 ADAPTER_CMD=("$VLLM_PYTHON" -m adapter
@@ -164,7 +182,8 @@ ADAPTER_CMD=("$VLLM_PYTHON" -m adapter
   --probe-session "$PROBE_SESSION"
   --listen "127.0.0.1:$ADAPTER_PORT"
   --gpu-bytes "$ADAPTER_GPU_BYTES" --cpu-bytes "$CPU_BYTES"
-  --calibration-id "$CALIBRATION_ID" --model "$MODEL" --stream-id "engine:$RUN_ID")
+  --calibration-id "$CALIBRATION_ID" --model "$MODEL" --max-model-len "$MAX_MODEL_LEN"
+  --stream-id "engine:$RUN_ID")
 [[ "$ENABLE_SSD" == 1 ]] && ADAPTER_CMD+=(--ssd-bytes "$SSD_BYTES")
 start_bg "$OUT/adapter.log" "${ADAPTER_CMD[@]}"
 ADAPTER_URL="http://127.0.0.1:$ADAPTER_PORT"
@@ -184,6 +203,14 @@ for _ in 1 2 3; do
   sleep 1
 done
 wait_http "$ADAPTER_URL/ready" "adapter KV event probe" 5 "${PIDS[-1]}"
+
+if [[ "$PREFETCH_CHECK" == 1 ]]; then
+  "$VLLM_PYTHON" benchmarks/verify_live_prefetch.py \
+    --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
+    --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" \
+    --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/prefetch-verification.json"
+  exit
+fi
 
 REPLAY=("$PYTHON" benchmarks/run_replay.py
   --events "$EVENTS"

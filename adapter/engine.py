@@ -34,11 +34,13 @@ class EngineProxy:
         vllm_url: str = 'http://127.0.0.1:8000/v1/completions',
         *,
         model: str | None = None,
+        max_model_len: int | None = None,
         timeout: float = 600.0,
         enable_kv_hints: bool = False,
     ):
         self.vllm_url = vllm_url
         self.model = model
+        self.max_model_len = max_model_len
         self.timeout = timeout
         self.enable_kv_hints = enable_kv_hints
         self.sessions: dict[str, SessionPromptState] = {}
@@ -140,6 +142,7 @@ class EngineProxy:
         session_id: str,
         *,
         max_tokens: int = 1,
+        prefix_tokens: int | None = None,
         kv_transfer_params: dict[str, Any] | None = None,
         kv_hints: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], str, str, list[int]]:
@@ -148,6 +151,15 @@ class EngineProxy:
             raise ValueError(f'no prompt tokens cached for session {session_id}')
         request_id = f'park-warm-{uuid.uuid4().hex}'
         prompt = list(state.prompt_token_ids)
+        if prefix_tokens is not None:
+            if len(prompt) < prefix_tokens:
+                raise ValueError('saved_prompt_shorter_than_prefetch_extent')
+            # The final prompt token must be computed. Keep one token after
+            # the target prefix so the entire extent is eligible for a hit.
+            tail = prompt[min(prefix_tokens, len(prompt) - 1)]
+            prompt = prompt[:prefix_tokens] + [tail]
+        if self.max_model_len is not None and len(prompt) + max_tokens > self.max_model_len:
+            raise ValueError('warmup_exceeds_model_context')
         body: dict[str, Any] = {
             'model': state.model or self.model,
             'prompt': prompt,

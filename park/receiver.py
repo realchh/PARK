@@ -33,9 +33,15 @@ class Router:
     def dispatch(self, method, path, payload=None):
         c = self.controller
         if method == 'GET' and path == '/status':
-            return {'calibration_id': c.calibration_id, 'max_calibrated_tokens': getattr(c.costs, 'max_tokens', None),
+            return {'calibration_id': c.calibration_id,
+                    'calibration_profile': getattr(c.costs, 'profile', None),
+                    'model_revision': getattr(c.costs, 'revision', None),
+                    'max_calibrated_tokens': getattr(c.costs, 'max_tokens', None),
                     'engine_snapshot_revision': c.snapshot.revision if c.snapshot else None,
                     'pending_actions': len(c.pending_actions), 'stats': dict(c.stats)}
+        if method == 'GET' and path == '/engine/snapshot':
+            entries = c.snapshot.caches if c.snapshot is not None else ()
+            return {'caches': [{**asdict(entry), 'tiers': sorted(entry.tiers)} for entry in entries]}
         if method == 'GET' and path == '/actions':
             return {'actions': [asdict(a) for a in c.unaccepted_actions]}
         if method != 'POST' or not isinstance(payload, dict):
@@ -106,24 +112,36 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
+    # Use the same validated cost curves as logical replay.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
+    from replay_events import Costs, PROFILES
+
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-id', required=True, help='Unique namespace for this emitter run.')
     p.add_argument('--port', type=int, default=8765)
     p.add_argument('--calibration-root', type=Path, default=Path('results'),
-                   help='Existing legacy native 1K–16K calibration; extended profiles remain separate work.')
+                   help='Directory containing characterization results.')
+    p.add_argument('--profile', choices=PROFILES, default='legacy')
+    p.add_argument('--max-prefix-tokens', type=int,
+                   help='Reject startup when the planned replay cap exceeds the measured curve.')
     a = p.parse_args(argv)
     if not 0 <= a.port <= 65535:
         p.error('Port must be between zero and 65535.')
-    # Reuse the existing metadata-validated loader, not copied or invented costs.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
-    from replay_events import Costs
-    costs = Costs(a.calibration_root)
-    identity = 'legacy-native-16k:' + hashlib.sha256(json.dumps(costs.sources, sort_keys=True).encode()).hexdigest()[:16]
+    try:
+        costs = Costs(a.calibration_root, a.profile)
+    except (OSError, ValueError) as exc:
+        p.error(f'Could not load calibration profile {a.profile}: {exc}')
+    if a.max_prefix_tokens is not None and not 0 < a.max_prefix_tokens <= costs.max_tokens:
+        p.error(f'Profile {a.profile} supports at most {costs.max_tokens:,} prefix tokens.')
+    profile_id = 'legacy-native-16k' if a.profile == 'legacy' else a.profile
+    digest = hashlib.sha256(json.dumps(costs.sources, sort_keys=True).encode()).hexdigest()[:16]
+    identity = f'{profile_id}:{digest}'
     controller = Controller(costs, calibration_id=identity)
     router = Router(controller, a.run_id)
     with ControllerServer(('127.0.0.1', a.port), router) as server:
         print(json.dumps({'url': f'http://127.0.0.1:{server.server_port}/events',
                           'run_id': a.run_id, 'calibration_id': identity,
+                          'calibration_profile': a.profile,
                           'max_calibrated_tokens': costs.max_tokens,
                           'mode': 'signals accepted; engine feedback/execution must be provided by adapter'}), flush=True)
         try:

@@ -39,6 +39,7 @@ def parse_args(argv=None):
     p.add_argument('--ssd-bytes', type=int, default=0)
     p.add_argument('--calibration-id', required=True)
     p.add_argument('--model', default=None)
+    p.add_argument('--max-model-len', type=int)
     p.add_argument('--stream-id', default='engine:run-1')
     p.add_argument('--enable-kv-hints', action='store_true',
                    help='Allow retain/release via KV hints (needs Route B / engine support)')
@@ -62,7 +63,8 @@ def main(argv=None):
         return 2
 
     index = KvEventIndex()
-    engine = EngineProxy(args.vllm, model=args.model, enable_kv_hints=args.enable_kv_hints)
+    engine = EngineProxy(args.vllm, model=args.model, max_model_len=args.max_model_len,
+                         enable_kv_hints=args.enable_kv_hints)
     snapshots = SnapshotBuilder(
         index,
         gpu_capacity_bytes=args.gpu_bytes,

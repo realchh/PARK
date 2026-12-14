@@ -42,6 +42,7 @@ class RecordingEngine(EngineProxy):
         self.aborts = []
         self.abort_succeeded = True
         self.finish_reason = 'length'
+        self.cached_tokens = 32
         self.foreground = threading.Event()
 
     def forward_prepared(self, payload, request_id, session_id, prompt, *, internal=False, track_inflight=True):
@@ -52,7 +53,9 @@ class RecordingEngine(EngineProxy):
         else:
             self.foreground.set()
         return ForwardResult(
-            {'choices': [{'finish_reason': self.finish_reason}]}, request_id, session_id, prompt, internal,
+            {'choices': [{'finish_reason': self.finish_reason}],
+             'usage': {'prompt_tokens_details': {'cached_tokens': self.cached_tokens}}},
+            request_id, session_id, prompt, internal,
         )
 
     def abort(self, request_id):
@@ -159,6 +162,24 @@ class ActionExecutorTests(unittest.TestCase):
         result = self.executor.progress()[0]
         self.assertEqual(result.status, 'rejected')
         self.assertEqual(result.reason, 'prefetch_prefix_changed')
+
+    def test_recomputed_prefix_does_not_count_as_prefetch(self):
+        pending = self._prefetch()
+        self.engine.cached_tokens = 0
+        self.index.apply_batch([stored('sess', ['a', 'b'])])
+        self.engine.finish.set()
+        pending.warm.result(timeout=1)
+        result = self.executor.progress()[0]
+        self.assertEqual((result.status, result.reason), ('rejected', 'prefetch_cache_reuse_unconfirmed'))
+
+    def test_prefetch_only_uses_the_selected_source(self):
+        self.index.apply_batch([removed(['a', 'b']), stored('sess', ['a', 'b'], medium=MEDIUM_STORAGE)])
+        with patch.object(self.engine, 'prepare_warm', wraps=self.engine.prepare_warm) as prepare:
+            result = self.executor.accept(self._action(kind='prefetch', source='ssd', target='gpu'))
+        self.assertEqual(result.status, 'accepted')
+        self.assertEqual(prepare.call_args.kwargs['kv_transfer_params']['kv_load_tiers'],
+                         [{'medium': 'STORAGE', 'locality': 'LOCAL'}])
+        self.assertEqual(prepare.call_args.kwargs['prefix_tokens'], 32)
 
     def test_cancel_waits_for_upstream_terminal_response(self):
         warm = self._prefetch()

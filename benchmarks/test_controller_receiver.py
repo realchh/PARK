@@ -44,8 +44,12 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(len(self.controller.pending_actions), 1)
         done, snap = self.backend.finish(action.action_id)
         self.router.dispatch('POST', '/engine/results', {**asdict(done), 'snapshot': self.snapshot(snap)})
-        self.assertEqual(self.router.dispatch('GET', '/status')['pending_actions'], 0)
-        self.assertEqual(self.controller.snapshot.caches[0].tiers, {'gpu', 'cpu'})
+        status = self.router.dispatch('GET', '/status')
+        self.assertEqual(status['pending_actions'], 0)
+        self.assertEqual(status['stats']['result_prefetch_completed'], 1)
+        entry, = self.router.dispatch('GET', '/engine/snapshot')['caches']
+        self.assertEqual(entry['cache_key'], 'prefix')
+        self.assertEqual(entry['tiers'], ['cpu', 'gpu'])
 
     def test_signals_alone_never_create_cache_residency(self):
         body = dict(seq=0, session_id='a', kind='typing', category='activity', trace_time=10)

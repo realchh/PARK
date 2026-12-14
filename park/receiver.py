@@ -38,6 +38,8 @@ class Router:
                     'model_revision': getattr(c.costs, 'revision', None),
                     'max_calibrated_tokens': getattr(c.costs, 'max_tokens', None),
                     'engine_snapshot_revision': c.snapshot.revision if c.snapshot else None,
+                    'gpu_cache_held_bytes': (c.snapshot.gpu_capacity_bytes - c.snapshot.gpu_free_bytes
+                                             if c.snapshot and c.snapshot.gpu_capacity_bytes is not None else None),
                     'pending_actions': len(c.pending_actions), 'stats': dict(c.stats)}
         if method == 'GET' and path == '/engine/snapshot':
             entries = c.snapshot.caches if c.snapshot is not None else ()

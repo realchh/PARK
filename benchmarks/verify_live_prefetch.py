@@ -36,7 +36,8 @@ def samples(url):
 def counters(url):
     result = {
         'prompt_tokens': None, 'host_cached_tokens': None, 'disk_cached_tokens': None,
-        'device_cached_tokens': None, 'load_bytes': 0, 'disk_read_bytes': 0,
+        'device_cached_tokens': None, 'load_bytes': 0, 'store_bytes': 0,
+        'disk_read_bytes': 0, 'disk_write_bytes': 0,
     }
     for sample in samples(url):
         if sample.name == 'vllm:prompt_tokens_total':
@@ -48,9 +49,14 @@ def counters(url):
             key = f'{source}_cached_tokens'
         elif sample.name == 'vllm:kv_offload_load_bytes_total':
             key = 'load_bytes'
+        elif sample.name == 'vllm:kv_offload_store_bytes_total':
+            key = 'store_bytes'
         elif (sample.name == 'vllm:kv_offload_tiering_read_bytes_total'
               and sample.labels.get('tier', '').endswith(':fs')):
             key = 'disk_read_bytes'
+        elif (sample.name == 'vllm:kv_offload_tiering_write_bytes_total'
+              and sample.labels.get('tier', '').endswith(':fs')):
+            key = 'disk_write_bytes'
         else:
             continue
         result[key] = (result[key] or 0) + int(sample.value)

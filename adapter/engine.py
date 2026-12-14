@@ -11,6 +11,7 @@ import json
 import uuid
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -105,6 +106,24 @@ class EngineProxy:
     ) -> ForwardResult:
         if track_inflight:
             self.mark_inflight(request_id, session_id, internal=internal)
+        try:
+            with self.open_prepared(payload, request_id, session_id) as response:
+                reply = json.load(response)
+        finally:
+            if track_inflight:
+                self.clear_inflight(request_id)
+        choices = reply.get('choices') or ()
+        if choices and not internal:
+            self.record_output(session_id, prompt, choices[0].get('token_ids') or [])
+        return ForwardResult(reply, request_id, session_id, prompt, internal)
+
+    def record_output(self, session_id: str, prompt: list[int], token_ids: list[int]) -> None:
+        state = self.sessions.get(session_id)
+        if token_ids and state is not None and state.prompt_token_ids == prompt:
+            state.prompt_token_ids = list(prompt) + list(token_ids)
+
+    @contextmanager
+    def open_prepared(self, payload: dict, request_id: str, session_id: str):
         headers = {
             'Content-Type': 'application/json',
             'X-Request-Id': request_id,
@@ -117,21 +136,12 @@ class EngineProxy:
             headers=headers,
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                reply = json.load(response)
+            response = urllib.request.urlopen(request, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
-            raise RuntimeError(f'vLLM HTTP {exc.code}: {exc.read().decode(errors="replace")}') from exc
-        finally:
-            if track_inflight:
-                self.clear_inflight(request_id)
-        choices = reply.get('choices') or ()
-        if choices and not internal:
-            token_ids = choices[0].get('token_ids') or []
-            if token_ids:
-                state = self.sessions[session_id]
-                if state.prompt_token_ids == prompt:
-                    state.prompt_token_ids = list(prompt) + list(token_ids)
-        return ForwardResult(reply, request_id, session_id, prompt, internal)
+            with exc:
+                raise RuntimeError(f'vLLM HTTP {exc.code}: {exc.read().decode(errors="replace")}') from exc
+        with response:
+            yield response
 
     def forward_completion(self, body: dict[str, Any], *, internal: bool = False) -> ForwardResult:
         payload, request_id, session_id, prompt = self.prepare_user_body(body)

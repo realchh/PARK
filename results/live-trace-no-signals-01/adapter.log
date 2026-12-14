@@ -1,0 +1,6 @@
+{"adapter": "park-vllm", "listen": "http://127.0.0.1:18310/v1/completions", "controller": "http://127.0.0.1:18765", "vllm": "http://127.0.0.1:18300/v1/completions", "kv_events": "ipc:///tmp/park-kv-uK3y68/events.sock", "calibration_id": "yarn-128k:42ffdbf405f2921e", "engine": "new-vllm-offloading"}
+{"error": "KV control loop failed: controller POST /engine/snapshot -> 400: {\"error\": \"An immutable cache_key cannot change token extent or byte layout.\"}"}
+{"stream_error": "controller POST /engine/snapshot -> 400: {\"error\": \"An immutable cache_key cannot change token extent or byte layout.\"}"}
+{"stream_error": "controller POST /engine/snapshot -> 400: {\"error\": \"An immutable cache_key cannot change token extent or byte layout.\"}"}
+{"stream_error": "controller POST /engine/snapshot -> 400: {\"error\": \"An immutable cache_key cannot change token extent or byte layout.\"}"}
+{"stream_error": "controller POST /engine/snapshot -> 400: {\"error\": \"An immutable cache_key cannot change token extent or byte layout.\"}"}

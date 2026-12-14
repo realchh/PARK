@@ -1,8 +1,10 @@
 """One serialized control loop: engine events, snapshots, actions, results."""
 from __future__ import annotations
 
+import json
 import threading
 import time
+from contextlib import contextmanager
 from typing import Iterable
 
 from .actions import ActionExecutor
@@ -37,6 +39,7 @@ class ControlLoop:
         self.clock = clock
         self._seq = 0
         self._last_posted_revision = 0
+        self._admission_holds: dict[str, tuple[str, int]] = {}
         self._lock = threading.RLock()
 
     def _next_seq(self) -> int:
@@ -64,6 +67,12 @@ class ControlLoop:
             self._dispatch(self.client.post_snapshot(snapshot))
             self._last_posted_revision = snapshot.revision
 
+    def _publish_pressure(self, snapshot: EngineSnapshot) -> None:
+        required = sum(size for _, size in self._admission_holds.values())
+        excluded = tuple(sorted({session for session, _ in self._admission_holds.values()}))
+        required = min(required, snapshot.gpu_capacity_bytes)
+        self._dispatch(self.client.post_pressure('gpu', required, snapshot=snapshot, exclude_sessions=excluded))
+
     def on_request_started(self, session_id: str, request_id: str, *, context_version: int = 0) -> None:
         with self._lock:
             self.executor.context_versions[session_id] = context_version
@@ -82,6 +91,7 @@ class ControlLoop:
     def on_request_finished(self, session_id: str, request_id: str, *, context_version: int = 0) -> None:
         with self._lock:
             self.engine.clear_inflight(request_id)
+            self._admission_holds.pop(request_id, None)
             event = SessionEvent(
                 session_id=session_id,
                 context_version=context_version,
@@ -94,7 +104,7 @@ class ControlLoop:
             self._dispatch(self.client.post_engine_event(event))
             snapshot = self._build_snapshot()
             self._publish_snapshot(snapshot)
-            self._dispatch(self.client.post_pressure('gpu', 0, snapshot=snapshot))
+            self._publish_pressure(snapshot)
 
     def _tick(self, *, changed: bool = False) -> None:
         results = self.executor.progress()
@@ -114,12 +124,24 @@ class ControlLoop:
         with self._lock:
             self._tick(changed=subscriber.poll())
 
-    def handle_completion(self, body: dict) -> dict:
-        """Proxy a generator completion through vLLM and emit lifecycle events."""
+    def _begin_completion(self, body: dict):
         with self._lock:
             payload, request_id, session_id, prompt = self.engine.prepare_user_body(body)
             context_version = self.executor.context_versions.get(session_id, 0)
             self.on_request_started(session_id, request_id, context_version=context_version)
+            if self.executor.eviction is not None:
+                # Reserve an upper bound until lifecycle feedback can clear the hold.
+                output_tokens = payload.get('max_tokens')
+                if type(output_tokens) is not int or output_tokens <= 0:
+                    output_tokens = self.engine.max_model_len or 1
+                blocks = (len(prompt) + output_tokens + 63) // 64
+                self._admission_holds[request_id] = session_id, blocks * 64 * self.index.bytes_per_token
+                self._publish_pressure(self._build_snapshot())
+            return payload, request_id, session_id, prompt, context_version
+
+    def handle_completion(self, body: dict) -> dict:
+        """Proxy a generator completion through vLLM and emit lifecycle events."""
+        payload, request_id, session_id, prompt, context_version = self._begin_completion(body)
         try:
             # Inflight already marked; do not clear until on_request_finished.
             result = self.engine.forward_prepared(
@@ -129,3 +151,32 @@ class ControlLoop:
         finally:
             self.on_request_finished(session_id, request_id, context_version=context_version)
         return result.body
+
+    @contextmanager
+    def stream_completion(self, body: dict):
+        payload, request_id, session_id, prompt, context_version = self._begin_completion(body)
+        token_ids: list[int] = []
+
+        def frames(response):
+            for line in response:
+                if line.startswith(b'data:'):
+                    data = line[5:].strip()
+                    if data == b'[DONE]':
+                        with self._lock:
+                            self.engine.record_output(session_id, prompt, token_ids)
+                        yield line + b'\n'
+                        return
+                    chunk = json.loads(data)
+                    for choice in chunk.get('choices') or ():
+                        if choice.get('index', 0) == 0:
+                            token_ids.extend(choice.get('token_ids') or ())
+                yield line
+            raise RuntimeError('vLLM stream ended before [DONE]')
+
+        try:
+            with self.engine.open_prepared(payload, request_id, session_id) as response:
+                if response.headers.get_content_type() != 'text/event-stream':
+                    raise RuntimeError('vLLM did not return a completion stream')
+                yield frames(response)
+        finally:
+            self.on_request_finished(session_id, request_id, context_version=context_version)

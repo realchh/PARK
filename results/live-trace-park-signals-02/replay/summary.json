@@ -1,0 +1,68 @@
+{
+  "settings": {
+    "events": "data/events/events_q0.5_best_shrink1.csv.zip",
+    "signals_url": "http://127.0.0.1:18765/events",
+    "vllm_url": "http://127.0.0.1:18310/v1/completions",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "start": 9463666.984,
+    "hours": 0.05,
+    "speed": 2.0,
+    "sessions": null,
+    "seed": 0,
+    "cap": 16384,
+    "keep_long": true,
+    "delay_ms": 0.0,
+    "stream": true,
+    "no_signals": false,
+    "status_url": "http://127.0.0.1:18765/status",
+    "metrics_url": "http://127.0.0.1:18300/metrics",
+    "out": "results/live-trace-park-signals-02/replay",
+    "dry_run": false
+  },
+  "dropped_sessions": 0,
+  "signals": {
+    "sent": 34,
+    "errors": 0,
+    "first_error": null,
+    "max_late_ms": 5.32,
+    "wall_s": 88.794
+  },
+  "requests": {
+    "sent": 33,
+    "errors": 0,
+    "sessions": 7,
+    "capped_requests": 25,
+    "capped_sessions": 4,
+    "prompt_tokens": 504594,
+    "cached_tokens": 400256,
+    "output_mismatch": 0,
+    "max_late_ms": 210895.062,
+    "wall_s": 327.481,
+    "ttft_samples": 33,
+    "ttft_p50_ms": 4928.144,
+    "ttft_p95_ms": 92416.024,
+    "schedule_late_over_50ms": 31
+  },
+  "engine": {
+    "metric_delta": {
+      "prompt_tokens": 504594,
+      "host_cached_tokens": 371648,
+      "disk_cached_tokens": 0,
+      "device_cached_tokens": 28608,
+      "load_bytes": 21311782912,
+      "store_bytes": 5905055744,
+      "disk_read_bytes": 0,
+      "disk_write_bytes": 0
+    },
+    "controller_stats_delta": {
+      "issued_retain": 1,
+      "result_rejected": 266,
+      "result_retain_rejected": 1,
+      "issued_release": 266,
+      "result_release_rejected": 265
+    },
+    "mean_observed_gpu_cache_bytes": 1484878585.402876,
+    "peak_observed_gpu_cache_bytes": 1603796992,
+    "occupancy_samples": 1306
+  }
+}

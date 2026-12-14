@@ -23,26 +23,34 @@ CONTROLLER_PORT=${CONTROLLER_PORT:-8765}
 ADAPTER_PORT=${ADAPTER_PORT:-8010}
 
 CPU_BYTES=${CPU_BYTES:-$((16 * 1024 ** 3))} # OffloadingConnector + adapter CPU capacity
-ADAPTER_GPU_BYTES=$((8 * 1024 ** 3)) # adapter-reported GPU KV budget (edit to match machine)
+ADAPTER_GPU_BYTES=${ADAPTER_GPU_BYTES:-$((8 * 1024 ** 3))} # controller GPU KV budget
 SSD_BYTES=$((50 * 1024 ** 3))       # adapter-reported SSD budget when ENABLE_SSD=1
 SSD_ROOT=                           # empty → mktemp under ./results; else use this path
 
 EVENTS=data/events/events_q0.5_best_shrink1.csv.zip
-START=9463666.984                   # stock-trace window; pick others via busy_windows.py
-HOURS=0.1666666667                  # 10 trace minutes
-SPEED=1
+START=${START:-9463666.984}         # stock-trace window
+HOURS=${HOURS:-0.1666666667}        # 10 trace minutes
+SPEED=${SPEED:-1}
 SESSIONS=                           # empty → all sessions in the window
 SEED=0
 CAP=${CAP:-}                        # empty → set by MODE
-KEEP_LONG=0                         # 1/0
+KEEP_LONG=${KEEP_LONG:-0}            # 1/0
 DELAY_MS=0
 CALIBRATION_ROOT=results
 OUT=${OUT:-}                        # empty → results/live-YYYYmmdd-HHMMSS
 PREFETCH_CHECK=${PREFETCH_CHECK:-0}  # 1 → isolated prefetch verification instead of trace replay
 PREFETCH_PREFIX=${PREFETCH_PREFIX:-1024}
 PREFETCH_PAIRS=${PREFETCH_PAIRS:-0}  # positive → matched on-demand vs prefetched pairs
+LEAD_BENCH=${LEAD_BENCH:-0}            # 1 → short-lead and abandoned-signal trials
+LEAD_ABANDON_ONLY=${LEAD_ABANDON_ONLY:-0}
 PREFETCH_SOURCE=${PREFETCH_SOURCE:-}   # cpu or ssd, defaults to ssd in SSD mode
 PREFETCH_LEAD_MS=${PREFETCH_LEAD_MS:-}
+TRACE_STREAM=${TRACE_STREAM:-0}
+TRACE_SIGNALS=${TRACE_SIGNALS:-1}
+TRACE_GPU_KV_BYTES=${TRACE_GPU_KV_BYTES:-}
+ENGINE_HOOKS=${ENGINE_HOOKS:-0}     # opt-in scheduler-side GPU eviction
+ENGINE_HOOK_CHECK=${ENGINE_HOOK_CHECK:-0}
+if [[ "$ENGINE_HOOK_CHECK" == 1 ]]; then ENGINE_HOOKS=1; fi
 
 ENABLE_SSD=                         # empty → set by MODE (0/1)
 ENABLE_YARN=                        # empty → set by MODE (0/1)
@@ -59,7 +67,7 @@ esac
 PROFILE=legacy
 if [[ "$ENABLE_YARN" == 1 ]]; then PROFILE=yarn-128k; fi
 if (( CAP < 2 || CAP > MAX_MODEL_LEN )); then echo "Invalid replay cap for the model context." >&2; exit 2; fi
-if [[ "$PREFETCH_CHECK" == 1 ]] || (( PREFETCH_PAIRS > 0 )); then
+if [[ "$PREFETCH_CHECK" == 1 || "$LEAD_BENCH" == 1 ]] || (( PREFETCH_PAIRS > 0 )); then
   if [[ -z "$PREFETCH_SOURCE" ]]; then
     if [[ "$ENABLE_SSD" == 1 ]]; then PREFETCH_SOURCE=ssd; else PREFETCH_SOURCE=cpu; fi
   fi
@@ -125,6 +133,7 @@ cleanup() {
   done
   if [[ -n "$KV_SOCKET_DIR" ]]; then
     rm -f "$KV_SOCKET_DIR/events.sock"
+    if [[ -d "$KV_SOCKET_DIR/eviction" ]]; then rm -rf "$KV_SOCKET_DIR/eviction"; fi
     rmdir "$KV_SOCKET_DIR"
   fi
   if [[ -n "$SSD_CREATED" && -d "${SSD_ROOT:-}" ]]; then rm -rf "$SSD_ROOT"; fi
@@ -154,6 +163,7 @@ wait_http() {
 # vLLM binds IPC endpoints. Keep the publisher inside a private directory.
 KV_SOCKET_DIR=$(mktemp -d /tmp/park-kv-XXXXXX)
 KV_ENDPOINT="ipc://$KV_SOCKET_DIR/events.sock"
+if [[ "$ENGINE_HOOKS" == 1 ]]; then mkdir "$KV_SOCKET_DIR/eviction"; fi
 EXTRA=$(printf '"cpu_bytes_to_use": %s, "self_describing_kv_events": true' "$CPU_BYTES")
 if [[ "$ENABLE_SSD" == 1 ]]; then
   EXTRA=$(printf '%s, "spec_name": "TieringOffloadingSpec", "secondary_tiers": [{"type":"fs","root_dir":"%s","enable_kv_events":true,"locality":"LOCAL"}]' \
@@ -178,7 +188,12 @@ VLLM_CMD=(env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_INDEX"
 if [[ "$ENABLE_YARN" == 1 ]]; then
   VLLM_CMD+=(--hf-overrides '{"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
 fi
-if [[ -n "${CHECK_GPU_KV_BYTES:-}" ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$CHECK_GPU_KV_BYTES"); fi
+GPU_KV_BYTES=${CHECK_GPU_KV_BYTES:-$TRACE_GPU_KV_BYTES}
+if [[ -n "$GPU_KV_BYTES" ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$GPU_KV_BYTES"); fi
+if [[ "$ENGINE_HOOKS" == 1 ]]; then
+  VLLM_CMD=(env PARK_EVICTION_MAILBOX="$KV_SOCKET_DIR/eviction" PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+    "${VLLM_CMD[@]}" --scheduler-cls adapter.vllm_scheduler.ParkScheduler --no-async-scheduling --block-size 64)
+fi
 
 start_bg "$OUT/controller.log" \
   "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" \
@@ -203,6 +218,7 @@ ADAPTER_CMD=("$VLLM_PYTHON" -m adapter
   --calibration-id "$CALIBRATION_ID" --model "$MODEL" --max-model-len "$MAX_MODEL_LEN"
   --stream-id "engine:$RUN_ID")
 [[ "$ENABLE_SSD" == 1 ]] && ADAPTER_CMD+=(--ssd-bytes "$SSD_BYTES")
+[[ "$ENGINE_HOOKS" == 1 ]] && ADAPTER_CMD+=(--eviction-mailbox "$KV_SOCKET_DIR/eviction")
 start_bg "$OUT/adapter.log" "${ADAPTER_CMD[@]}"
 ADAPTER_URL="http://127.0.0.1:$ADAPTER_PORT"
 wait_http "$ADAPTER_URL/health" "adapter subscriber" 60 "${PIDS[-1]}"
@@ -222,6 +238,23 @@ for _ in 1 2 3; do
 done
 wait_http "$ADAPTER_URL/ready" "adapter KV event probe" 5 "${PIDS[-1]}"
 
+if [[ "$ENGINE_HOOK_CHECK" == 1 ]]; then
+  "$VLLM_PYTHON" benchmarks/verify_engine_hooks.py \
+    --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
+    --model "$MODEL" --out "$OUT/engine-hook-verification.json"
+  exit
+fi
+
+if [[ "$LEAD_BENCH" == 1 ]]; then
+  LEAD_CMD=("$VLLM_PYTHON" benchmarks/bench_prefetch_lead.py
+    --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
+    --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" --source "$PREFETCH_SOURCE" \
+    --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/lead-benchmark")
+  [[ "$LEAD_ABANDON_ONLY" == 1 ]] && LEAD_CMD+=(--abandon-only)
+  "${LEAD_CMD[@]}"
+  exit
+fi
+
 if (( PREFETCH_PAIRS > 0 )); then
   "$VLLM_PYTHON" benchmarks/bench_live_prefetch.py \
     --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
@@ -239,7 +272,7 @@ if [[ "$PREFETCH_CHECK" == 1 ]]; then
   exit
 fi
 
-REPLAY=("$PYTHON" benchmarks/run_replay.py
+REPLAY=("$VLLM_PYTHON" benchmarks/run_replay.py
   --events "$EVENTS"
   --signals-url "http://127.0.0.1:$CONTROLLER_PORT/events"
   --vllm-url "http://127.0.0.1:$ADAPTER_PORT/v1/completions"
@@ -247,6 +280,11 @@ REPLAY=("$PYTHON" benchmarks/run_replay.py
   --cap "$CAP" --seed "$SEED" --delay-ms "$DELAY_MS" --out "$OUT/replay")
 [[ -n "$SESSIONS" ]] && REPLAY+=(--sessions "$SESSIONS")
 [[ "$KEEP_LONG" == 1 ]] && REPLAY+=(--keep-long)
+[[ "$TRACE_SIGNALS" == 0 ]] && REPLAY+=(--no-signals)
+if [[ "$TRACE_STREAM" == 1 ]]; then
+  REPLAY+=(--stream --status-url "http://127.0.0.1:$CONTROLLER_PORT/status"
+    --metrics-url "http://127.0.0.1:$VLLM_PORT/metrics")
+fi
 
 printf 'config MODE=%s SSD=%s YARN=%s CAP=%s MAX_MODEL_LEN=%s OUT=%s SSD_ROOT=%s\n' \
   "$MODE" "$ENABLE_SSD" "$ENABLE_YARN" "$CAP" "$MAX_MODEL_LEN" "$OUT" "${SSD_ROOT:-}"

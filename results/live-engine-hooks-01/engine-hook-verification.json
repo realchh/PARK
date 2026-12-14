@@ -1,0 +1,37 @@
+{
+  "victim": "hook-victim-1799610145eb461e9af1adf6b5f165d7",
+  "demand": "hook-demand-77285688f2844326a4e8dce5bb794282",
+  "victim_before": {
+    "session_id": "hook-victim-1799610145eb461e9af1adf6b5f165d7",
+    "context_version": 0,
+    "cache_key": "13596488523227559920",
+    "tokens": 1024,
+    "size_bytes": 58720256,
+    "tiers": [
+      "cpu",
+      "gpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3268083.106343721
+  },
+  "foreground_ttft_ms": 244.07122004777193,
+  "controller_stats": {
+    "issued_demote": 1,
+    "capacity_waits": 11,
+    "result_completed": 1,
+    "result_demote_completed": 1
+  },
+  "victim_after": {
+    "session_id": "hook-victim-1799610145eb461e9af1adf6b5f165d7",
+    "context_version": 0,
+    "cache_key": "13596488523227559920",
+    "tokens": 1024,
+    "size_bytes": 58720256,
+    "tiers": [
+      "cpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3268083.106343721
+  },
+  "status": "verified"
+}

@@ -5,8 +5,11 @@ import json
 import sys
 import threading
 import unittest
+from contextlib import nullcontext
+from email.message import Message
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -17,6 +20,7 @@ if str(ROOT) not in sys.path:
 from adapter.actions import ActionExecutor
 from adapter.contract import BYTES_PER_TOKEN, Action
 from adapter.engine import EngineProxy, ForwardResult
+from adapter.eviction import EvictionMailbox, atomic_json
 from adapter.kv_index import MEDIUM_CPU, MEDIUM_GPU, MEDIUM_STORAGE, KvEventIndex
 from adapter.kv_subscriber import KvEventSubscriber
 from adapter.loop import ControlLoop
@@ -86,6 +90,15 @@ class KvIndexTests(unittest.TestCase):
         self.assertIsNone(index.session_entry('s1'))
         self.assertIsNone(index.session_entry('s2'))
 
+    def test_reannounced_suffix_preserves_immutable_token_extent(self):
+        index = KvEventIndex()
+        index.apply_batch([stored('sess', ['a', 'b', 'c'], block_size=64)])
+        index.apply_batch([stored('sess', ['c'], parent='b', block_size=32)])
+        self.assertEqual(index.session_entry('sess').tokens, 192)
+        index.apply_batch([stored('sess', ['d'], parent='a', block_size=32)])
+        self.assertEqual(index.session_entry('sess').tokens, 96)
+        self.assertEqual(index.session_entry('sess').cache_key, 'd')
+
 
 class ActionExecutorTests(unittest.TestCase):
     def setUp(self):
@@ -128,6 +141,35 @@ class ActionExecutorTests(unittest.TestCase):
                 self.assertEqual(result.reason, 'per_prefix_eviction_unavailable')
         self.assertEqual(self.executor.progress(), [])
         self.assertEqual(self.index.session_physical_tiers('sess'), frozenset({'gpu', 'cpu'}))
+
+    def test_backed_eviction_waits_for_block_removal(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.executor.eviction = EvictionMailbox(root)
+            self.assertEqual(self.executor.accept(self._action()).status, 'accepted')
+            job = self.executor.pending['act-1'].eviction_job
+            self.assertEqual(json.loads((root / f'{job}.request').read_text())['hashes'], ['a', 'b'])
+            atomic_json(root / f'{job}.result', {'reason': 'evicted_gpu_prefix', 'blocks': 2})
+            self.assertEqual(self.executor.progress(), [])
+            self.index.apply_batch([removed(['a', 'b'])])
+            self.assertEqual(self.executor.progress()[0].status, 'completed')
+
+    def test_stream_preserves_tokens_and_recovers_lifecycle_when_client_stops(self):
+        controller = SimpleNamespace(events=[], post_snapshot=lambda snapshot: [],
+                                     post_pressure=lambda *args, **kwargs: [])
+        controller.post_engine_event = lambda event: controller.events.append(event.kind) or []
+        snapshot = SnapshotBuilder(self.index, gpu_capacity_bytes=10**9, cpu_capacity_bytes=10**9)
+        loop = ControlLoop(controller, self.engine, self.index, snapshot, self.executor)
+        response = BytesIO(b'data: {"choices":[{"token_ids":[7]}]}\n\ndata: [DONE]\n\n')
+        response.headers = Message()
+        response.headers['Content-Type'] = 'text/event-stream'
+        with patch.object(self.engine, 'open_prepared', return_value=nullcontext(response)):
+            with loop.stream_completion({'user': 's', 'prompt': [1], 'stream': True}) as frames:
+                self.assertIn(b'"token_ids":[7]', next(frames))
+                self.assertEqual(controller.events, ['request_started'])
+                self.assertIn(b'[DONE]', b''.join(frames))
+        self.assertEqual(controller.events, ['request_started', 'request_finished'])
+        self.assertEqual(self.engine.sessions['s'].prompt_token_ids, [1, 7])
 
     def test_foreground_completion_can_pass_a_blocked_warmup(self):
         controller = SimpleNamespace(

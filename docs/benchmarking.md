@@ -736,6 +736,65 @@ filesystem and removes its temporary SSD files at teardown. During
 restoration, vLLM promotes KV from SSD into its host tier and uploads it to
 GPU. The two byte counters describe those two legs of the transfer.
 
+### Lead-time and abandonment sweep
+
+Set `LEAD_BENCH=1` on the isolated launcher. It tests demand at 0, 500,
+1,500, and 3,000 ms after typing, a no-signal control, and withdrawal at
+100 or 3,000 ms. Foreground submissions follow the deadline even while
+prefetch is running. The report records cache readiness at that deadline,
+foreground TTFT, cancellations, and total bytes transferred during the trial.
+
+```bash
+MODE=yarn PREFETCH_SOURCE=ssd LEAD_BENCH=1 PREFETCH_PREFIX=36864 \
+  CAP=40960 MAX_MODEL_LEN=40960 CPU_BYTES=2281701376 \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python OUT=results/prefetch-lead-new bash run_live.sh
+```
+
+### Matched streamed trace replay
+
+Run the same capped window twice with `TRACE_SIGNALS=0` and
+`TRACE_SIGNALS=1`, in fresh engines with matching settings. Both arms
+stream through the adapter. The output includes per-request prompt hashes,
+TTFT, requests sent over 50 ms behind the trace schedule, time-weighted
+GPU prefix-cache occupancy from KV events, and engine transfer counters.
+
+```bash
+for signals in 0 1; do
+  MODE=yarn TRACE_STREAM=1 TRACE_SIGNALS="$signals" HOURS=0.05 SPEED=2 \
+    KEEP_LONG=1 CAP=16384 MAX_MODEL_LEN=16384 CPU_BYTES=6442450944 \
+    TRACE_GPU_KV_BYTES=1610612736 VLLM_PYTHON=/path/to/vllm-venv/bin/python \
+    OUT="results/live-trace-$signals-new" bash run_live.sh
+done
+python3 benchmarks/compare_live_trace.py \
+  --control results/live-trace-0-new/replay --signals results/live-trace-1-new/replay \
+  --out results/live-trace-comparison-new.json
+```
+
+The comparison reports TTFT on successful requests whose prompt hashes
+agree across the two arms. Engine telemetry covers the entire run.
+
+### Opt-in engine admission and eviction smoke
+
+`ENGINE_HOOKS=1` loads the PARK scheduler extension for vLLM 0.35 with one
+KV cache group. The adapter places a foreground capacity hold before forwarding
+the completion, using an upper bound from the prompt and generation limit.
+The scheduler reads requests from a private mailbox before admission or
+a scheduling step. It checks for other references before evicting the
+specific GPU blocks. Demotion requires an existing complete CPU or SSD
+replica. The adapter waits for the KV removal events before reporting success.
+If the scheduler is idle, commands are processed at the next request.
+
+```bash
+ENGINE_HOOK_CHECK=1 CAP=2048 MAX_MODEL_LEN=2048 CPU_BYTES=536870912 \
+  ADAPTER_GPU_BYTES=100663296 TRACE_GPU_KV_BYTES=268435456 \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python OUT=results/live-hooks-new bash run_live.sh
+```
+
+The smoke gives PARK a smaller budget than the engine to isolate targeted
+eviction from vLLM's natural eviction. It verifies a backed GPU-to-CPU demotion.
+The scheduler still owns admission, so requests can proceed while a PARK
+capacity hold is active.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training

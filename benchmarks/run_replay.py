@@ -33,15 +33,69 @@ def replay(sessions, signals, send_signal, post_request, model, speed=1.0, delay
     """Start both streams lead_s seconds from now with trace time t0 at that instant."""
     start = time.monotonic() + lead_s
     out = {}
+    signal_errors = []
 
     def signals_thread():
-        out['signals'] = emit(signals, send_signal, speed, delay_ms, t0=t0, start=start)
+        try:
+            out['signals'] = emit(signals, send_signal, speed, delay_ms, t0=t0, start=start)
+        except Exception as exc:
+            signal_errors.append(exc)
 
     thread = threading.Thread(target=signals_thread)
     thread.start()
-    out['requests'] = run(sessions, post_request, model, speed, cap, seed, request_log, t0=t0, start=start)
-    thread.join()
+    try:
+        out['requests'] = run(sessions, post_request, model, speed, cap, seed, request_log, t0=t0, start=start)
+    finally:
+        thread.join()
+    if signal_errors:
+        raise signal_errors[0]
     return out
+
+
+def observe_replay(run_replay, status_url, metrics_url, output):
+    from verify_live_prefetch import counters, request_json
+
+    stop = threading.Event()
+    errors = []
+    samples = []
+    initial_counters = counters(metrics_url)
+    initial_stats = request_json(status_url)['stats']
+
+    def sample():
+        try:
+            with output.open('w', buffering=1) as log:
+                while not stop.is_set():
+                    status = request_json(status_url)
+                    value = status.get('gpu_cache_held_bytes')
+                    if value is not None:
+                        samples.append((time.monotonic(), value))
+                        log.write(json.dumps({'time': samples[-1][0], 'gpu_cache_held_bytes': value}) + '\n')
+                    stop.wait(.25)
+        except Exception as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=sample)
+    worker.start()
+    try:
+        result = run_replay()
+    finally:
+        stop.set()
+        worker.join()
+    if errors:
+        raise errors[0]
+    final_stats = request_json(status_url)['stats']
+    end = counters(metrics_url)
+    if len(samples) < 2:
+        raise RuntimeError('Too few engine cache observations to integrate GPU occupancy.')
+    byte_seconds = sum(v * (t2 - t) for (t, v), (t2, _) in zip(samples, samples[1:]))
+    result['engine'] = {
+        'metric_delta': {key: end[key] - initial_counters[key] for key in end},
+        'controller_stats_delta': {key: v - initial_stats.get(key, 0) for key, v in final_stats.items()},
+        'mean_observed_gpu_cache_bytes': byte_seconds / (samples[-1][0] - samples[0][0]),
+        'peak_observed_gpu_cache_bytes': max(v for _, v in samples),
+        'occupancy_samples': len(samples),
+    }
+    return result
 
 
 def main():
@@ -59,9 +113,14 @@ def main():
     ap.add_argument('--keep-long', action='store_true', help='cap long sessions instead of dropping them')
     ap.add_argument('--delay-ms', type=float, default=0.0, help='fixed network delay per signal')
     ap.add_argument('--stream', action='store_true', help='Collect TTFT from streamed completion token IDs')
+    ap.add_argument('--no-signals', action='store_true', help='Replay the same workload without editor events')
+    ap.add_argument('--status-url')
+    ap.add_argument('--metrics-url')
     ap.add_argument('--out', type=Path, required=True, help='new output directory')
     ap.add_argument('--dry-run', action='store_true', help='print what would be sent, without sending')
     args = ap.parse_args()
+    if bool(args.status_url) != bool(args.metrics_url):
+        ap.error('Supply both --status-url and --metrics-url to collect engine observations.')
 
     drop_over = None if args.keep_long else args.cap
     sessions, dropped = load_requests(args.events, args.sessions, args.seed, drop_over)
@@ -73,6 +132,8 @@ def main():
           f'about {args.hours * 60 / args.speed:.1f} min at {args.speed:g}x')
     if args.dry_run:
         return
+    if not requests:
+        ap.error('No requests in the selected trace window.')
     if args.out.exists():
         raise SystemExit(f'{args.out} already exists; choose a new --out so earlier results are kept')
     args.out.mkdir(parents=True)
@@ -85,9 +146,16 @@ def main():
             signal_log.write(json.dumps(body) + '\n')
             signal_log.flush()
 
-        result = replay(sessions, signals, send_signal, http_client(args.vllm_url, stream=args.stream), args.model,
-                        args.speed, args.delay_ms, args.cap, args.seed, t0=args.start,
-                        request_log=request_log)
+        def run_trace():
+            return replay(sessions, [] if args.no_signals else signals, send_signal,
+                          http_client(args.vllm_url, stream=args.stream), args.model,
+                          args.speed, args.delay_ms, args.cap, args.seed, t0=args.start,
+                          request_log=request_log)
+
+        result = (observe_replay(run_trace, args.status_url, args.metrics_url, args.out / 'occupancy.jsonl')
+                  if args.status_url else run_trace())
+    with (args.out / 'requests.jsonl').open() as log:
+        result['requests']['schedule_late_over_50ms'] = sum(json.loads(line)['late_ms'] > 50 for line in log)
     settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
     summary = {'settings': settings, 'dropped_sessions': len(dropped), **result}
     (args.out / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')

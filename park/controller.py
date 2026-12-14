@@ -483,4 +483,5 @@ class Controller:
         if s and s.context_version != action.context_version:
             self.stats['obsolete_context_results'] += 1
         self.stats['result_' + result.status] += 1
+        self.stats[f'result_{action.kind}_{result.status}'] += 1
         return self._drive()

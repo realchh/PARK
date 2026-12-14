@@ -655,6 +655,41 @@ per-request cache and latency measurements. The [receiver status](../results/vll
 records zero pending cache actions. The [run metadata](../results/vllm-stock-trace-01/metadata.json)
 captures the server configuration and source fingerprints.
 
+## Isolated live PARK prefetch verification
+
+Use the vLLM 0.35 environment that provides the adapter's KV event schema and
+tier-specific counters. The launcher starts a dedicated engine, primes one
+session, and uses a disjoint request to evict its GPU copy while keeping its CPU
+copy. A typing signal then triggers a PARK prefetch with no foreground requests
+in the measurement window. The engine's GPU cache is constrained for this
+check, while PARK uses its normal budget to let vLLM evict the fill prompt.
+
+```bash
+PREFETCH_CHECK=1 CAP=2048 MAX_MODEL_LEN=2048 \
+  CPU_BYTES=1073741824 OUT=results/prefetch-verification-native-01 \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+For an isolated YaRN check beyond the native 32K context, run
+
+```bash
+MODE=yarn PREFETCH_CHECK=1 PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960 \
+  CPU_BYTES=6442450944 OUT=results/prefetch-verification-yarn-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+The launcher selects the measured `yarn-128k` profile from
+`results/extended-full-01` when YaRN is enabled and checks the replay cap
+before launching vLLM.
+
+`prefetch-verification.json` records the session's cache state before and
+after, PARK's result counters, and vLLM's counter deltas. Success requires
+one completed prefetch and the original cache key back on GPU. Host and
+device cache hits must account for the full prefix, and load bytes must
+cover the host hits. A few blocks can remain on the device after the fill
+request, so the report records those separately. The prompt-token delta
+must also match the one verification warmup.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training

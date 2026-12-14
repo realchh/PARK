@@ -1,0 +1,76 @@
+{
+  "session_id": "park-verify-cd003efee3664139897c032146b603d3",
+  "prefix_tokens": 20480,
+  "controller": {
+    "calibration_id": "yarn-128k:42ffdbf405f2921e",
+    "calibration_profile": "yarn-128k",
+    "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "max_calibrated_tokens": 130816,
+    "engine_snapshot_revision": 1,
+    "pending_actions": 0,
+    "stats": {}
+  },
+  "primed": {
+    "session_id": "park-verify-cd003efee3664139897c032146b603d3",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu",
+      "gpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262639.008055742
+  },
+  "before_prefetch": {
+    "session_id": "park-verify-cd003efee3664139897c032146b603d3",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262639.008055742
+  },
+  "metrics_before": {
+    "prompt_tokens": 45183,
+    "host_cached_tokens": 0,
+    "device_cached_tokens": 0,
+    "load_bytes": 0
+  },
+  "completion_ms": 409.05927680432796,
+  "controller_stats_after": {
+    "issued_prefetch": 1,
+    "result_completed": 1,
+    "result_prefetch_completed": 1
+  },
+  "after_prefetch": {
+    "session_id": "park-verify-cd003efee3664139897c032146b603d3",
+    "context_version": 0,
+    "cache_key": "3371996029696112077",
+    "tokens": 20480,
+    "size_bytes": 1174405120,
+    "tiers": [
+      "cpu",
+      "gpu"
+    ],
+    "evictable": true,
+    "last_used_at": 3262644.309223848
+  },
+  "metrics_after": {
+    "prompt_tokens": 65664,
+    "host_cached_tokens": 20416,
+    "device_cached_tokens": 64,
+    "load_bytes": 1170735104
+  },
+  "metric_delta": {
+    "prompt_tokens": 20481,
+    "host_cached_tokens": 20416,
+    "device_cached_tokens": 64,
+    "load_bytes": 1170735104
+  },
+  "status": "verified"
+}

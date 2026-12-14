@@ -40,6 +40,7 @@ CALIBRATION_ROOT=results
 OUT=${OUT:-}                        # empty → results/live-YYYYmmdd-HHMMSS
 PREFETCH_CHECK=${PREFETCH_CHECK:-0}  # 1 → isolated CPU prefetch verification instead of trace replay
 PREFETCH_PREFIX=${PREFETCH_PREFIX:-1024}
+PREFETCH_PAIRS=${PREFETCH_PAIRS:-0}  # positive → matched on-demand vs prefetched pairs
 
 ENABLE_SSD=                         # empty → set by MODE (0/1)
 ENABLE_YARN=                        # empty → set by MODE (0/1)
@@ -56,7 +57,7 @@ esac
 PROFILE=legacy
 if [[ "$ENABLE_YARN" == 1 ]]; then PROFILE=yarn-128k; fi
 if (( CAP < 2 || CAP > MAX_MODEL_LEN )); then echo "Invalid replay cap for the model context." >&2; exit 2; fi
-if [[ "$PREFETCH_CHECK" == 1 ]]; then
+if [[ "$PREFETCH_CHECK" == 1 ]] || (( PREFETCH_PAIRS > 0 )); then
   if (( PREFETCH_PREFIX < 1 || PREFETCH_PREFIX + 2 > CAP )); then
     echo "The prefetch check needs a positive prefix and room for two more tokens." >&2; exit 2
   fi
@@ -64,6 +65,9 @@ if [[ "$PREFETCH_CHECK" == 1 ]]; then
   # the test prefix. Keep the normal PARK budget so this check exercises
   # restoration, with vLLM handling natural eviction of the fill prompt.
   CHECK_GPU_KV_BYTES=$(((MAX_MODEL_LEN + 128) * 56 * 1024))
+fi
+if (( PREFETCH_PAIRS < 0 || (PREFETCH_PAIRS > 0 && PREFETCH_PREFIX + 272 > CAP) )); then
+  echo "The paired benchmark needs room for a 256-token suffix and 16 output tokens." >&2; exit 2
 fi
 
 [[ -n "$VLLM_PYTHON" ]] || {
@@ -161,7 +165,7 @@ VLLM_CMD=(env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_INDEX"
 if [[ "$ENABLE_YARN" == 1 ]]; then
   VLLM_CMD+=(--hf-overrides '{"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}}')
 fi
-if [[ "$PREFETCH_CHECK" == 1 ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$CHECK_GPU_KV_BYTES"); fi
+if [[ -n "${CHECK_GPU_KV_BYTES:-}" ]]; then VLLM_CMD+=(--kv-cache-memory-bytes "$CHECK_GPU_KV_BYTES"); fi
 
 start_bg "$OUT/controller.log" \
   "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" \
@@ -204,6 +208,14 @@ for _ in 1 2 3; do
   sleep 1
 done
 wait_http "$ADAPTER_URL/ready" "adapter KV event probe" 5 "${PIDS[-1]}"
+
+if (( PREFETCH_PAIRS > 0 )); then
+  "$VLLM_PYTHON" benchmarks/bench_live_prefetch.py \
+    --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
+    --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" --pairs "$PREFETCH_PAIRS" \
+    --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/benchmark"
+  exit
+fi
 
 if [[ "$PREFETCH_CHECK" == 1 ]]; then
   "$VLLM_PYTHON" benchmarks/verify_live_prefetch.py \

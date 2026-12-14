@@ -690,6 +690,29 @@ cover the host hits. A few blocks can remain on the device after the fill
 request, so the report records those separately. The prompt-token delta
 must also match the one verification warmup.
 
+### Paired live CPU restore benchmark
+
+Set `PREFETCH_PAIRS` to run alternating on-demand and typing-prefetched trials
+on the same engine. Each arm starts with a fresh synthetic prefix and a CPU
+replica. The foreground request has a 256-token suffix, generates 16 tokens,
+and is scheduled 1.5 seconds after the trial starts. Both arms stream directly
+from the same vLLM endpoint. PARK drives the prefetch through the adapter, and
+the timing measures foreground serving without the adapter's HTTP overhead.
+
+```bash
+MODE=yarn PREFETCH_PAIRS=8 PREFETCH_PREFIX=8192 CAP=10240 MAX_MODEL_LEN=10240 \
+  CPU_BYTES=2147483648 OUT=results/live-prefetch-ab-yarn-8k-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+For the longer case, use `PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960`
+and `CPU_BYTES=6442450944`. The first pair warms both paths. The runner
+validates each remaining pair with cache-source and transfer counters.
+`benchmark/trials.jsonl` includes each attempt, and `benchmark/summary.json`
+reports streamed TTFT, response latency, and KV transfer bytes for complete
+valid pairs. The check isolates CPU restore and completed prefetch without
+foreground admission pressure or trace replay.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training

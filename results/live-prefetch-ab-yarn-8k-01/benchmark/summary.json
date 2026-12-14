@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 8192,
+    "fill_tokens": 10239,
+    "pairs": 8,
+    "warmup_pairs": 1,
+    "lead_ms": 1500,
+    "suffix_tokens": 256,
+    "output_tokens": 16,
+    "timeout": 25,
+    "out": "results/live-prefetch-ab-yarn-8k-01/benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "arms": {
+    "on_demand": {
+      "mean_ttft_ms": 209.68082582112402,
+      "median_ttft_ms": 207.5832700356841,
+      "median_latency_ms": 804.6691794879735,
+      "foreground_load_bytes": 3728736256,
+      "prefetch_load_bytes": 0
+    },
+    "prefetched": {
+      "mean_ttft_ms": 122.36258439952508,
+      "median_ttft_ms": 119.98230195604265,
+      "median_latency_ms": 673.6963177099824,
+      "foreground_load_bytes": 0,
+      "prefetch_load_bytes": 3728736256
+    }
+  },
+  "valid_pairs": 8,
+  "invalid_trials": 0,
+  "mean_paired_ttft_saving_ms": 87.31824142159894,
+  "median_signal_to_verified_prefetch_ms": 256.33878191001713
+}

@@ -57,41 +57,38 @@ def wait_for(read, predicate, description, timeout):
         time.sleep(0.1)
 
 
-def verify(args, report):
+def stage_prefix(args, report, *, seed=0):
     model = args.model
     session = f'park-verify-{uuid.uuid4().hex}'
     report.update(session_id=session, prefix_tokens=args.prefix_tokens)
-    rng = random.Random(0)
-    status_url = f'{args.controller}/status'
-    metrics_url = f'{args.vllm}/metrics'
+    rng = random.Random(seed)
 
-    def completion(url, session_id, tokens):
+    def completion(url, session_id, prompt):
         return request_json(f'{url}/v1/completions', {
             'model': model, 'session_id': session_id,
-            'prompt': [rng.randrange(1000, 10000) for _ in range(tokens)],
+            'prompt': prompt,
             'max_tokens': 1, 'min_tokens': 1, 'ignore_eos': True, 'temperature': 0,
             'return_token_ids': True,
         })
 
-    def cache():
-        entries = request_json(f'{args.controller}/engine/snapshot')['caches']
-        return next((entry for entry in entries if entry['session_id'] == session), None)
-
-    report['controller'] = request_json(status_url)
-    prime = completion(args.adapter, session, args.prefix_tokens)
+    prompt = [rng.randrange(1000, 10000) for _ in range(args.prefix_tokens)]
+    prime = completion(args.adapter, session, prompt)
     if prime['usage']['prompt_tokens'] != args.prefix_tokens:
         raise RuntimeError('vLLM did not process the full priming prompt.')
     primed = wait_for(
-        cache, lambda c: c and c['tokens'] == args.prefix_tokens and {'cpu', 'gpu'} <= set(c['tiers']),
+        lambda: cache(args.controller, session),
+        lambda c: c and c['tokens'] == args.prefix_tokens and {'cpu', 'gpu'} <= set(c['tiers']),
         'the same full prefix on GPU and CPU', args.timeout,
     )
     report['primed'] = primed
 
     for attempt in range(3):
-        completion(args.vllm, f'{session}-fill-{attempt}', args.fill_tokens)
+        filler = [rng.randrange(1000, 10000) for _ in range(args.fill_tokens)]
+        completion(args.vllm, f'{session}-fill-{attempt}', filler)
         try:
             cold = wait_for(
-                cache, lambda c: c and c['cache_key'] == primed['cache_key'] and c['tiers'] == ['cpu'],
+                lambda: cache(args.controller, session),
+                lambda c: c and c['cache_key'] == primed['cache_key'] and c['tiers'] == ['cpu'],
                 'GPU eviction with the CPU replica intact', 2,
             )
             break
@@ -99,7 +96,19 @@ def verify(args, report):
             if attempt == 2:
                 raise
     report['before_prefetch'] = cold
+    return prompt
 
+
+def cache(controller_url, session_id):
+    entries = request_json(f'{controller_url}/engine/snapshot')['caches']
+    return next((entry for entry in entries if entry['session_id'] == session_id), None)
+
+
+def verify_prefetch(args, report):
+    session = report['session_id']
+    cold = report['before_prefetch']
+    status_url = f'{args.controller}/status'
+    metrics_url = f'{args.vllm}/metrics'
     stats = request_json(status_url)['stats']
     before = counters(metrics_url)
     report['metrics_before'] = before
@@ -116,7 +125,7 @@ def verify(args, report):
     )
     report['completion_ms'] = (time.monotonic() - started) * 1000
     report['controller_stats_after'] = completed
-    report['after_prefetch'] = cache()
+    report['after_prefetch'] = cache(args.controller, session)
     if (completed['result_prefetch_completed'] != expected or not report['after_prefetch']
             or report['after_prefetch']['cache_key'] != cold['cache_key']
             or 'gpu' not in report['after_prefetch']['tiers']):
@@ -141,6 +150,13 @@ def verify(args, report):
     if (host_tokens <= 0 or device_tokens < 0 or host_tokens + device_tokens != cold['tokens']
             or delta['load_bytes'] < host_tokens * bytes_per_token):
         raise RuntimeError('vLLM did not account for every reused token and all CPU load bytes.')
+    return started
+
+
+def verify(args, report):
+    report['controller'] = request_json(f'{args.controller}/status')
+    stage_prefix(args, report)
+    verify_prefetch(args, report)
 
 
 def main():

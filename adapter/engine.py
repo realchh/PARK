@@ -118,43 +118,45 @@ class EngineProxy:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 reply = json.load(response)
         except urllib.error.HTTPError as exc:
+            raise RuntimeError(f'vLLM HTTP {exc.code}: {exc.read().decode(errors="replace")}') from exc
+        finally:
             if track_inflight:
                 self.clear_inflight(request_id)
-            raise RuntimeError(f'vLLM HTTP {exc.code}: {exc.read().decode(errors="replace")}') from exc
-        if track_inflight:
-            self.clear_inflight(request_id)
         choices = reply.get('choices') or ()
-        if choices:
+        if choices and not internal:
             token_ids = choices[0].get('token_ids') or []
             if token_ids:
-                state = self.sessions.setdefault(session_id, SessionPromptState())
-                state.prompt_token_ids = list(prompt) + list(token_ids)
+                state = self.sessions[session_id]
+                if state.prompt_token_ids == prompt:
+                    state.prompt_token_ids = list(prompt) + list(token_ids)
         return ForwardResult(reply, request_id, session_id, prompt, internal)
 
     def forward_completion(self, body: dict[str, Any], *, internal: bool = False) -> ForwardResult:
         payload, request_id, session_id, prompt = self.prepare_user_body(body)
         return self.forward_prepared(payload, request_id, session_id, prompt, internal=internal)
 
-    def warm(
+    def prepare_warm(
         self,
         session_id: str,
         *,
         max_tokens: int = 1,
         kv_transfer_params: dict[str, Any] | None = None,
         kv_hints: dict[str, Any] | None = None,
-    ) -> ForwardResult:
+    ) -> tuple[dict[str, Any], str, str, list[int]]:
         state = self.sessions.get(session_id)
         if state is None or not state.prompt_token_ids:
             raise ValueError(f'no prompt tokens cached for session {session_id}')
+        request_id = f'park-warm-{uuid.uuid4().hex}'
+        prompt = list(state.prompt_token_ids)
         body: dict[str, Any] = {
             'model': state.model or self.model,
-            'prompt': list(state.prompt_token_ids),
+            'prompt': prompt,
             'max_tokens': max_tokens,
             'min_tokens': max_tokens,
             'ignore_eos': True,
             'temperature': 0.0,
             'return_token_ids': True,
-            'user': session_id,
+            'request_id': request_id,
             'session_id': session_id,
         }
         if kv_transfer_params:
@@ -162,15 +164,16 @@ class EngineProxy:
         if kv_hints is not None:
             # Stock OpenAI server ignores this today; kept for Route B / future plumbing.
             body['kv_hints'] = kv_hints
-        return self.forward_completion(body, internal=True)
+        return body, request_id, session_id, prompt
 
     def abort(self, request_id: str) -> bool:
-        """Best-effort abort. Requires VLLM_SERVER_DEV_MODE abort route or AsyncLLM."""
+        """Queue an abort via vLLM scale-out; the warm response confirms it."""
         if self.async_llm is not None and hasattr(self.async_llm, 'abort'):
             # Sync wrapper; real AsyncLLM.abort is async — caller should await separately.
             return False
-        abort_url = self.vllm_url.rsplit('/v1/', 1)[0] + '/abort_requests'
-        payload = json.dumps({'request_ids': [request_id]}).encode()
+        abort_url = self.vllm_url.rsplit('/v1/', 1)[0] + '/inference/v1/abort_requests'
+        # OpenAI completions register one external engine ID per prompt.
+        payload = json.dumps({'request_ids': [f'cmpl-{request_id}-0']}).encode()
         request = urllib.request.Request(
             abort_url,
             data=payload,
@@ -178,7 +181,7 @@ class EngineProxy:
             headers={'Content-Type': 'application/json'},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with urllib.request.urlopen(request, timeout=min(self.timeout, 5.0)) as response:
                 response.read()
             return True
         except Exception:
@@ -196,18 +199,5 @@ def build_cpu_retain_hints(lease_id: str, ttl_s: float, *, message_id: str | Non
             'action_type': 'cpu.retain',
             'action_version': '1.0',
             'payload': {'lease_id': lease_id, 'ttl_s': ttl},
-        }],
-    }
-
-
-def build_cpu_release_hints(lease_id: str, *, message_id: str | None = None) -> dict[str, Any]:
-    return {
-        'protocol_version': '0.1',
-        'message_id': message_id or uuid.uuid4().hex,
-        'actions': [{
-            'action_id': uuid.uuid4().hex,
-            'action_type': 'cpu.release',
-            'action_version': '1.0',
-            'payload': {'lease_id': lease_id},
         }],
     }

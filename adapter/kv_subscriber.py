@@ -1,53 +1,39 @@
-"""ZMQ subscriber for vLLM --kv-events-config (new engine publisher)."""
+"""Decode and apply KV events with the installed vLLM wire types."""
 from __future__ import annotations
 
-from typing import Any, Callable
+import time
 
-from .kv_index import KvEventIndex
+from .kv_index import KvEventIndex, MEDIUM_GPU
 
 
 class KvEventSubscriber:
-    """Non-blocking drain of KVEventBatch messages into a KvEventIndex.
-
-    Requires `zmq` and either `vllm` (preferred decoder) or a msgspec fallback.
-    """
-
     def __init__(
         self,
         index: KvEventIndex,
         *,
         endpoint: str = 'tcp://127.0.0.1:5557',
         topic: str = 'kv-events',
+        probe_session: str | None = None,
     ):
         self.index = index
         self.endpoint = endpoint
         self.topic = topic
-        self._ctx = None
+        self.probe_session = probe_session
+        self.saw_session_event = False
         self._socket = None
         self._decoder = None
+        self._last_sequence = None
 
     def start(self) -> None:
         import zmq
         from msgspec.msgpack import Decoder
+        from vllm.distributed.kv_events import KVEventBatch
 
-        try:
-            from vllm.distributed.kv_events import KVEventBatch
-        except ImportError:
-            # Minimal local mirror when vllm is not on PYTHONPATH at import time.
-            import msgspec
-
-            class _Batch(msgspec.Struct, array_like=True, omit_defaults=True, gc=False):
-                ts: float
-                events: list[Any]
-
-            KVEventBatch = _Batch  # type: ignore
-
-        self._ctx = zmq.Context.instance()
-        self._socket = self._ctx.socket(zmq.SUB)
-        self._socket.setsockopt(zmq.RCVHWM, 100_000)
-        self._socket.connect(self.endpoint)
-        self._socket.subscribe(self.topic.encode() if isinstance(self.topic, str) else self.topic)
         self._decoder = Decoder(type=KVEventBatch)
+        self._socket = zmq.Context.instance().socket(zmq.SUB)
+        self._socket.setsockopt(zmq.RCVHWM, 100_000)
+        self._socket.subscribe(self.topic.encode())
+        self._socket.connect(self.endpoint)
 
     def close(self) -> None:
         if self._socket is not None:
@@ -55,21 +41,36 @@ class KvEventSubscriber:
             self._socket = None
 
     def poll(self, max_batches: int = 64) -> bool:
-        """Drain available batches. Returns True if the index changed."""
+        """Drain KV messages on the control-loop thread."""
         if self._socket is None or self._decoder is None:
-            raise RuntimeError('KvEventSubscriber.start() not called')
+            raise RuntimeError('KV subscriber has not started')
         import zmq
 
         changed = False
         for _ in range(max_batches):
             try:
-                parts = self._socket.recv_multipart(flags=zmq.NOBLOCK)
+                topic, seq, payload = self._socket.recv_multipart(flags=zmq.NOBLOCK)
             except zmq.Again:
                 break
-            if len(parts) < 3:
+            if topic != self.topic.encode():
                 continue
-            batch = self._decoder.decode(parts[2])
-            events = getattr(batch, 'events', ())
-            ts = getattr(batch, 'ts', None)
-            changed |= self.index.apply_batch(events, ts=ts)
+            sequence = int.from_bytes(seq, 'big')
+            if self._last_sequence is not None and sequence != self._last_sequence + 1:
+                raise RuntimeError(f'KV event sequence gap: {self._last_sequence} -> {sequence}')
+            self._last_sequence = sequence
+            batch = self._decoder.decode(payload)
+            changed |= self.index.apply_batch(batch.events, ts=time.monotonic())
+            if not self.saw_session_event:
+                session_id = self.probe_session
+                gpu_session = any(
+                    (session_id is None or getattr(event, 'session_id', None) == session_id)
+                    and getattr(event, 'session_id', None)
+                    and (getattr(event, 'medium', None) or MEDIUM_GPU) == MEDIUM_GPU
+                    and getattr(event, 'block_size', 0) > 0
+                    for event in batch.events
+                )
+                self.saw_session_event = gpu_session
+            if self.probe_session is not None:
+                # Probe blocks count against occupancy, but have no PARK policy session.
+                self.index.drop_session(self.probe_session)
         return changed

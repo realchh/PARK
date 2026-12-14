@@ -16,7 +16,6 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sys
 import threading
-import time
 
 from .actions import ActionExecutor
 from .controller_client import ControllerClient
@@ -33,6 +32,7 @@ def parse_args(argv=None):
     p.add_argument('--vllm', default='http://127.0.0.1:8000/v1/completions')
     p.add_argument('--kv-events', default='tcp://127.0.0.1:5557')
     p.add_argument('--kv-topic', default='kv-events')
+    p.add_argument('--probe-session', help='Require a GPU KV event for this startup probe before replay.')
     p.add_argument('--listen', default='127.0.0.1:8010', help='Proxy bind host:port')
     p.add_argument('--gpu-bytes', type=int, required=True)
     p.add_argument('--cpu-bytes', type=int, required=True)
@@ -73,55 +73,65 @@ def main(argv=None):
     executor = ActionExecutor(index, engine)
     loop = ControlLoop(client, engine, index, snapshots, executor, stream_id=args.stream_id)
 
-    subscriber = KvEventSubscriber(index, endpoint=args.kv_events, topic=args.kv_topic)
-    try:
-        subscriber.start()
-    except Exception as exc:
-        print(json.dumps({'warning': f'KV subscriber not started: {exc}'}), flush=True)
-        subscriber = None
-
+    subscriber = KvEventSubscriber(
+        index, endpoint=args.kv_events, topic=args.kv_topic, probe_session=args.probe_session,
+    )
     stop = threading.Event()
+    subscribed = threading.Event()
+    ready = threading.Event()
+    failed = threading.Event()
 
     def background():
-        while not stop.is_set():
-            changed = False
-            if subscriber is not None:
-                try:
-                    changed = subscriber.poll()
-                except Exception as exc:
-                    print(json.dumps({'kv_poll_error': str(exc)}), flush=True)
-            if changed:
-                loop.on_kv_index_changed()
-            else:
-                loop.tick()
-            time.sleep(args.poll_ms / 1000.0)
+        try:
+            subscriber.start()
+            subscribed.set()
+            while not stop.is_set():
+                loop.poll_kv_events(subscriber)
+                if subscriber.saw_session_event:
+                    ready.set()
+                stop.wait(args.poll_ms / 1000.0)
+        except Exception as exc:
+            failed.set()
+            print(json.dumps({'error': f'KV control loop failed: {exc}'}), file=sys.stderr, flush=True)
+        finally:
+            subscriber.close()
 
     worker = threading.Thread(target=background, name='park-adapter-loop', daemon=True)
-    worker.start()
 
     class Handler(BaseHTTPRequestHandler):
+        def _reply(self, status, body):
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path not in ('/health', '/ready'):
+                self.send_error(404)
+                return
+            healthy = subscribed.is_set() and not failed.is_set()
+            is_ready = healthy and ready.is_set()
+            ok = is_ready if self.path == '/ready' else healthy
+            self._reply(200 if ok else 503, {'healthy': healthy, 'ready': is_ready})
+
         def do_POST(self):
             if self.path not in ('/v1/completions', '/v1/completions/'):
                 self.send_error(404)
+                return
+            if failed.is_set() or not subscribed.is_set() or (args.probe_session and not ready.is_set()):
+                self._reply(503, {'error': 'KV control loop is unavailable'})
                 return
             length = int(self.headers.get('Content-Length', '0'))
             raw = self.rfile.read(length)
             try:
                 body = json.loads(raw)
                 reply = loop.handle_completion(body)
-                data = json.dumps(reply).encode()
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
             except Exception as exc:
-                err = json.dumps({'error': str(exc)}).encode()
-                self.send_response(500)
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(err)))
-                self.end_headers()
-                self.wfile.write(err)
+                self._reply(500, {'error': str(exc)})
+                return
+            self._reply(200, reply)
 
         def log_message(self, format, *args):
             pass
@@ -138,13 +148,15 @@ def main(argv=None):
 
     try:
         with ThreadingHTTPServer((host, port), Handler) as server:
+            worker.start()
             server.serve_forever(poll_interval=0.1)
     except KeyboardInterrupt:
         pass
     finally:
         stop.set()
-        if subscriber is not None:
-            subscriber.close()
+        if worker.ident is not None:
+            worker.join()
+        executor.close()
     return 0
 
 

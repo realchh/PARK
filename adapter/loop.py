@@ -6,10 +6,11 @@ import time
 from typing import Iterable
 
 from .actions import ActionExecutor
-from .contract import Action, SessionEvent
+from .contract import Action, EngineSnapshot, SessionEvent
 from .controller_client import ControllerClient
 from .engine import EngineProxy
 from .kv_index import KvEventIndex
+from .kv_subscriber import KvEventSubscriber
 from .snapshot import SnapshotBuilder
 
 
@@ -42,11 +43,9 @@ class ControlLoop:
         self._seq += 1
         return self._seq
 
-    def _build_snapshot(self):
+    def _build_snapshot(self) -> EngineSnapshot:
         return self.snapshots.build(
-            claimed_tiers=self.executor.claimed_tiers,
             inflight_sessions=self.engine.inflight_sessions,
-            reserved_action_ids=self.executor.reservations(),
             now=self.clock(),
             context_versions=self.executor.context_versions,
         )
@@ -60,14 +59,10 @@ class ControlLoop:
             else:
                 self.client.post_result(result, self._build_snapshot())
 
-    def publish_snapshot(self, *, force: bool = False):
-        with self._lock:
-            snapshot = self._build_snapshot()
-            if not force and snapshot.revision == self._last_posted_revision:
-                return snapshot
-            self._last_posted_revision = snapshot.revision
+    def _publish_snapshot(self, snapshot: EngineSnapshot) -> None:
+        if snapshot.revision != self._last_posted_revision:
             self._dispatch(self.client.post_snapshot(snapshot))
-            return snapshot
+            self._last_posted_revision = snapshot.revision
 
     def on_request_started(self, session_id: str, request_id: str, *, context_version: int = 0) -> None:
         with self._lock:
@@ -98,55 +93,39 @@ class ControlLoop:
             )
             self._dispatch(self.client.post_engine_event(event))
             snapshot = self._build_snapshot()
-            self._last_posted_revision = snapshot.revision
-            self._dispatch(self.client.post_snapshot(snapshot))
+            self._publish_snapshot(snapshot)
             self._dispatch(self.client.post_pressure('gpu', 0, snapshot=snapshot))
 
-    def poll_actions(self) -> None:
-        with self._lock:
-            self._dispatch(self.client.get_actions())
+    def _tick(self, *, changed: bool = False) -> None:
+        results = self.executor.progress()
+        if results:
+            snapshot = self._build_snapshot()
+            # Post the entire terminal batch before dispatch can publish a
+            # newer snapshot. Follow-up proposals remain on /actions.
+            for result in results:
+                self.client.post_result(result, snapshot)
+            self._last_posted_revision = snapshot.revision
+        elif changed:
+            self._publish_snapshot(self._build_snapshot())
+        self._dispatch(self.client.get_actions())
 
-    def tick(self) -> None:
-        """Complete pending actions and push terminal results with a fresh snapshot."""
+    def poll_kv_events(self, subscriber: KvEventSubscriber) -> None:
+        """Apply KV events and report results under the same lock as lifecycle events."""
         with self._lock:
-            results = self.executor.progress()
-            if results:
-                snapshot = self._build_snapshot()
-                self._last_posted_revision = snapshot.revision
-                for result in results:
-                    self._dispatch(self.client.post_result(result, snapshot))
-            self._dispatch(self.client.get_actions())
+            self._tick(changed=subscriber.poll())
 
     def handle_completion(self, body: dict) -> dict:
         """Proxy a generator completion through vLLM and emit lifecycle events."""
-        payload, request_id, session_id, prompt = self.engine.prepare_user_body(body)
-        context_version = self.executor.context_versions.get(session_id, 0)
-        self.on_request_started(session_id, request_id, context_version=context_version)
+        with self._lock:
+            payload, request_id, session_id, prompt = self.engine.prepare_user_body(body)
+            context_version = self.executor.context_versions.get(session_id, 0)
+            self.on_request_started(session_id, request_id, context_version=context_version)
         try:
             # Inflight already marked; do not clear until on_request_finished.
             result = self.engine.forward_prepared(
                 payload, request_id, session_id, prompt,
                 internal=False, track_inflight=False,
             )
-        except Exception:
+        finally:
             self.on_request_finished(session_id, request_id, context_version=context_version)
-            raise
-        self.on_request_finished(session_id, request_id, context_version=context_version)
-        self.tick()
         return result.body
-
-    def on_kv_index_changed(self) -> None:
-        """Call after draining KV events so residency claims and snapshots refresh."""
-        with self._lock:
-            for session_id in self.index.known_sessions():
-                self.executor.ensure_claims_from_physical(session_id)
-            snapshot = self._build_snapshot()
-            self._last_posted_revision = snapshot.revision
-            self._dispatch(self.client.post_snapshot(snapshot))
-            results = self.executor.progress()
-            if results:
-                snapshot = self._build_snapshot()
-                self._last_posted_revision = snapshot.revision
-                for result in results:
-                    self._dispatch(self.client.post_result(result, snapshot))
-            self._dispatch(self.client.get_actions())

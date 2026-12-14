@@ -1,34 +1,23 @@
-"""Execute controller Actions against new vLLM (OffloadingConnector).
-
-Fidelity notes (see PARK_project_explainer.html §17.4):
-- prefetch: warming request; completed when GPU BlockStored covers the extent
-- demote GPU→CPU: ensure CPU replica, then drop the adapter's GPU claim (logical)
-- demote CPU→SSD: write-through already exists under TieringOffloadingSpec; drop CPU claim
-- retain: cpu.retain via KV hints when Route B / enable_kv_hints; else reject
-- release: drop claims; cpu.release hint when available
-- cancel: abort in-flight warming / reconcile
-"""
+"""Execute PARK actions supported by the vLLM HTTP adapter."""
 from __future__ import annotations
 
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
-from .contract import Action, ActionResult
-from .engine import EngineProxy, build_cpu_release_hints, build_cpu_retain_hints
-from .kv_index import MEDIUM_CPU, MEDIUM_GPU, MEDIUM_STORAGE, KvEventIndex
-
-
-NowFn = Callable[[], float]
+from .contract import Action, ActionResult, CacheEntry
+from .engine import EngineProxy, ForwardResult, build_cpu_retain_hints
+from .kv_index import KvEventIndex
 
 
 @dataclass
 class PendingAction:
     action: Action
-    status: str = 'accepted'
-    warming_request_id: str | None = None
-    accepted_at: float = 0.0
-    note: str = ''
+    accepted_at: float
+    warm: Future[ForwardResult] | None = None
+    request_id: str | None = None
+    abort: Future[bool] | None = None
 
 
 class ActionExecutor:
@@ -37,32 +26,31 @@ class ActionExecutor:
         index: KvEventIndex,
         engine: EngineProxy,
         *,
-        clock: NowFn = time.monotonic,
+        clock: Callable[[], float] = time.monotonic,
         prefetch_timeout_s: float = 120.0,
     ):
         self.index = index
         self.engine = engine
         self.clock = clock
         self.prefetch_timeout_s = prefetch_timeout_s
-        self.claimed_tiers: dict[str, frozenset[str]] = {}
         self.context_versions: dict[str, int] = {}
         self.pending: dict[str, PendingAction] = {}
         self.seen_action_ids: set[str] = set()
+        self._warmups = ThreadPoolExecutor(max_workers=2, thread_name_prefix='park-warm')
+        self._aborts = ThreadPoolExecutor(max_workers=2, thread_name_prefix='park-abort')
 
-    def reservations(self) -> frozenset[str]:
-        return frozenset(
-            action_id
-            for action_id, item in self.pending.items()
-            if item.status == 'accepted' and item.action.target
+    def close(self) -> None:
+        self._warmups.shutdown(wait=False, cancel_futures=True)
+        self._aborts.shutdown(wait=False, cancel_futures=True)
+
+    def _entry_matches(self, action: Action, entry: CacheEntry | None) -> bool:
+        return (
+            entry is not None
+            and entry.cache_key == action.cache_key
+            and self.context_versions.get(action.session_id, entry.context_version) == action.context_version
+            and entry.tokens == action.tokens
+            and entry.size_bytes == action.size_bytes
         )
-
-    def ensure_claims_from_physical(self, session_id: str) -> frozenset[str]:
-        physical = self.index.session_physical_tiers(session_id)
-        if session_id not in self.claimed_tiers:
-            self.claimed_tiers[session_id] = physical
-        else:
-            self.claimed_tiers[session_id] = self.claimed_tiers[session_id] | physical
-        return self.claimed_tiers[session_id]
 
     def accept(self, action: Action) -> ActionResult:
         if action.action_id in self.seen_action_ids:
@@ -74,188 +62,132 @@ class ActionExecutor:
         if action.kind == 'cancel':
             return self._accept_cancel(action)
 
-        key = action.session_id
-        self.context_versions.setdefault(key, action.context_version)
-        if self.context_versions.get(key, 0) > action.context_version:
-            return ActionResult(action.action_id, 'rejected', 'stale_context_version')
-
-        self.ensure_claims_from_physical(key)
-        entry = self.index.session_entry(key, claimed_tiers=self.claimed_tiers.get(key))
-        if entry is None or entry.cache_key != action.cache_key:
+        entry = self.index.session_entry(action.session_id)
+        if not self._entry_matches(action, entry):
             return ActionResult(action.action_id, 'rejected', 'prefix_not_present')
-        if action.kind in ('demote', 'release') and key in self.engine.inflight_sessions:
-            return ActionResult(action.action_id, 'rejected', 'engine_reference_protected')
-        if action.source is not None and entry is not None and action.source not in entry.tiers:
+        if action.source is not None and action.source not in entry.tiers:
             return ActionResult(action.action_id, 'rejected', 'source_not_present')
 
+        if action.kind in ('demote', 'release'):
+            # The HTTP engine has no per-prefix eviction. A cache-wide reset would
+            # also evict other sessions and invalidate the replay.
+            return ActionResult(action.action_id, 'rejected', 'per_prefix_eviction_unavailable')
         if action.kind == 'prefetch':
-            return self._accept_prefetch(action)
-        if action.kind == 'demote':
-            return self._accept_demote(action)
-        if action.kind == 'release':
-            return self._accept_release(action)
+            if action.target != 'gpu':
+                return ActionResult(action.action_id, 'rejected', 'prefetch_target_must_be_gpu')
+            if 'gpu' in entry.tiers:
+                self.pending[action.action_id] = PendingAction(action, self.clock())
+                return ActionResult(action.action_id, 'accepted', 'already_on_gpu')
+            return self._start_warm(action, kv_transfer_params={
+                'kv_load_tiers': [
+                    {'medium': 'CPU', 'locality': 'LOCAL'},
+                    {'medium': 'STORAGE', 'locality': 'LOCAL'},
+                ],
+            })
         if action.kind == 'retain':
-            return self._accept_retain(action)
+            if not self.engine.enable_kv_hints:
+                return ActionResult(action.action_id, 'rejected', 'kv_hints_unavailable')
+            if action.lease_until is None:
+                return ActionResult(action.action_id, 'rejected', 'retain_requires_lease_until')
+            ttl = max(0.0, action.lease_until - self.clock())
+            return self._start_warm(action, kv_hints=build_cpu_retain_hints(action.session_id, ttl))
         return ActionResult(action.action_id, 'rejected', f'unsupported_kind:{action.kind}')
 
-    def _track(self, action: Action, *, note: str = '', warming_request_id: str | None = None) -> ActionResult:
-        self.pending[action.action_id] = PendingAction(
-            action=action,
-            status='accepted',
-            warming_request_id=warming_request_id,
-            accepted_at=self.clock(),
-            note=note,
-        )
-        return ActionResult(action.action_id, 'accepted', note)
-
-    def _accept_prefetch(self, action: Action) -> ActionResult:
-        if action.target and action.target != 'gpu':
-            return ActionResult(action.action_id, 'rejected', 'prefetch_target_must_be_gpu')
-        claims = self.ensure_claims_from_physical(action.session_id)
-        if 'gpu' in claims and self.index.covers_extent(action.session_id, MEDIUM_GPU):
-            return self._track(action, note='already_on_gpu')
+    def _start_warm(self, action: Action, **kwargs) -> ActionResult:
         try:
-            result = self.engine.warm(
-                action.session_id,
-                kv_transfer_params={
-                    'kv_load_tiers': [
-                        {'medium': 'CPU', 'locality': 'LOCAL'},
-                        {'medium': 'STORAGE', 'locality': 'LOCAL'},
-                    ],
-                },
-            )
+            prepared = self.engine.prepare_warm(action.session_id, **kwargs)
         except ValueError as exc:
             return ActionResult(action.action_id, 'rejected', str(exc))
-        except RuntimeError as exc:
-            return ActionResult(action.action_id, 'rejected', f'warm_failed:{exc}')
-        return self._track(action, note='warming', warming_request_id=result.request_id)
-
-    def _accept_demote(self, action: Action) -> ActionResult:
-        source = action.source
-        target = action.target
-        if source is None or target is None:
-            return ActionResult(action.action_id, 'rejected', 'demote_requires_source_and_target')
-        if source == 'gpu' and target == 'cpu':
-            if not self.index.covers_extent(action.session_id, MEDIUM_CPU):
-                try:
-                    self.engine.warm(action.session_id)
-                except Exception as exc:
-                    return ActionResult(action.action_id, 'rejected', f'cpu_replica_unavailable:{exc}')
-            return self._track(action, note='logical_gpu_release')
-        if source == 'cpu' and target == 'ssd':
-            if not self.index.covers_extent(action.session_id, MEDIUM_STORAGE):
-                return ActionResult(action.action_id, 'rejected', 'ssd_replica_unavailable')
-            return self._track(action, note='logical_cpu_release')
-        if source == 'gpu' and target == 'ssd':
-            return ActionResult(action.action_id, 'rejected', 'direct_gpu_to_ssd_unsupported')
-        return ActionResult(action.action_id, 'rejected', f'unsupported_demote:{source}->{target}')
-
-    def _accept_release(self, action: Action) -> ActionResult:
-        if self.engine.enable_kv_hints and action.source in (None, 'cpu'):
-            try:
-                self.engine.warm(
-                    action.session_id,
-                    kv_hints=build_cpu_release_hints(action.session_id),
-                )
-            except Exception:
-                pass
-        return self._track(action, note='logical_release')
-
-    def _accept_retain(self, action: Action) -> ActionResult:
-        if not self.engine.enable_kv_hints:
-            return ActionResult(
-                action.action_id,
-                'rejected',
-                'kv_hints_unavailable_use_route_b_or_enable_kv_hints',
-            )
-        if action.lease_until is None:
-            return ActionResult(action.action_id, 'rejected', 'retain_requires_lease_until')
-        ttl = max(0.0, float(action.lease_until) - self.clock())
-        try:
-            self.engine.warm(
-                action.session_id,
-                kv_hints=build_cpu_retain_hints(action.session_id, ttl),
-            )
-        except Exception as exc:
-            return ActionResult(action.action_id, 'rejected', f'retain_failed:{exc}')
-        return self._track(action, note='cpu_retain_hint')
+        warm = self._warmups.submit(
+            self.engine.forward_prepared, *prepared, internal=True, track_inflight=False,
+        )
+        self.pending[action.action_id] = PendingAction(
+            action, self.clock(), warm=warm, request_id=prepared[1],
+        )
+        return ActionResult(action.action_id, 'accepted', 'warmup_scheduled')
 
     def _accept_cancel(self, action: Action) -> ActionResult:
         target_id = action.cancels_action_id
         if not target_id:
             return ActionResult(action.action_id, 'rejected', 'cancel_requires_target')
-        pending = self.pending.get(target_id)
-        if pending is None:
-            return self._track(action, note='target_already_gone')
-        if pending.warming_request_id:
-            self.engine.abort(pending.warming_request_id)
-        pending.status = 'cancelled'
-        return self._track(action, note='cancel_queued')
+        target = self.pending.get(target_id)
+        if target is not None and target.action.kind == 'cancel':
+            return ActionResult(action.action_id, 'rejected', 'invalid_cancel_target')
+        cancellation = PendingAction(action, self.clock())
+        if target is not None and target.warm is not None:
+            if not target.warm.cancel() and not target.warm.done():
+                cancellation.abort = self._aborts.submit(self.engine.abort, target.request_id)
+        self.pending[action.action_id] = cancellation
+        return ActionResult(action.action_id, 'accepted', 'cancel_requested')
+
+    @staticmethod
+    def _warm_finished_as_aborted(response: ForwardResult) -> bool:
+        return any(choice.get('finish_reason') == 'abort' for choice in response.body.get('choices') or ())
+
+    def _cancel_result(self, item: PendingAction) -> ActionResult | None:
+        action = item.action
+        target = self.pending.get(action.cancels_action_id)
+        if target is None or target.warm is None or target.warm.cancelled():
+            return ActionResult(action.action_id, 'completed', 'no_warmup_running')
+        if item.abort is not None and not item.abort.done():
+            return None
+        if target.warm.done():
+            try:
+                if self._warm_finished_as_aborted(target.warm.result()):
+                    return ActionResult(action.action_id, 'completed', 'warmup_aborted')
+            except Exception:
+                # The original action handles warm errors and ambiguous transport failures.
+                pass
+            return ActionResult(action.action_id, 'rejected', 'warmup_abort_unconfirmed')
+        if item.abort is not None and not item.abort.result():
+            return ActionResult(action.action_id, 'rejected', 'warmup_abort_rejected')
+        # An HTTP acknowledgement can race ahead of request registration. Keep
+        # the reservation until the targeted completion reports its outcome.
+        return None
+
+    def _warm_result(self, item: PendingAction) -> ActionResult | None:
+        action = item.action
+        if item.warm is not None:
+            if not item.warm.done():
+                return None
+            try:
+                response = item.warm.result()
+            except RuntimeError as exc:
+                return ActionResult(action.action_id, 'rejected', f'warmup_http_error:{exc}')
+            if self._warm_finished_as_aborted(response):
+                return ActionResult(action.action_id, 'cancelled', 'warmup_aborted')
+        entry = self.index.session_entry(action.session_id)
+        if not self._entry_matches(action, entry):
+            return ActionResult(action.action_id, 'rejected', 'prefetch_prefix_changed')
+        if action.kind == 'retain':
+            return ActionResult(action.action_id, 'completed', 'cpu_retain_hint_sent')
+        if 'gpu' in entry.tiers:
+            return ActionResult(action.action_id, 'completed', 'gpu_extent_ready')
+        if self.clock() - item.accepted_at >= self.prefetch_timeout_s:
+            return ActionResult(action.action_id, 'rejected', 'prefetch_gpu_event_timeout')
+        return None
 
     def progress(self) -> list[ActionResult]:
-        """Advance accepted work to terminal results based on KV index / timeouts."""
-        finished: list[ActionResult] = []
-        now = self.clock()
+        """Reconcile cancellations before evaluating their original actions."""
+        finished = []
+        cancelling = set()
         for action_id, item in list(self.pending.items()):
-            action = item.action
-            if item.status == 'cancelled' and action.kind != 'cancel':
-                finished.append(ActionResult(action_id, 'cancelled', item.note))
-                self.pending.pop(action_id, None)
+            if item.action.kind != 'cancel':
                 continue
-
-            if action.kind == 'cancel':
-                target = action.cancels_action_id
-                if target in self.pending:
-                    victim = self.pending.pop(target)
-                    if victim.warming_request_id:
-                        self.engine.abort(victim.warming_request_id)
-                finished.append(ActionResult(action_id, 'completed', item.note))
-                self.pending.pop(action_id, None)
+            result = self._cancel_result(item)
+            if result is None:
+                cancelling.add(item.action.cancels_action_id)
                 continue
+            if result.status == 'completed':
+                self.pending.pop(item.action.cancels_action_id, None)
+            del self.pending[action_id]
+            finished.append(result)
 
-            if action.kind == 'prefetch':
-                if self.index.covers_extent(action.session_id, MEDIUM_GPU):
-                    physical = self.index.session_physical_tiers(action.session_id)
-                    claims = self.claimed_tiers.get(action.session_id, frozenset())
-                    self.claimed_tiers[action.session_id] = claims | frozenset({'gpu'}) | physical
-                    finished.append(ActionResult(action_id, 'completed', 'gpu_extent_ready'))
-                    self.pending.pop(action_id, None)
-                elif now - item.accepted_at > self.prefetch_timeout_s:
-                    finished.append(ActionResult(action_id, 'rejected', 'prefetch_timeout'))
-                    self.pending.pop(action_id, None)
+        for action_id, item in list(self.pending.items()):
+            if item.action.kind == 'cancel' or action_id in cancelling:
                 continue
-
-            if action.kind == 'demote':
-                source, target = action.source, action.target
-                assert source and target
-                medium = {'cpu': MEDIUM_CPU, 'ssd': MEDIUM_STORAGE, 'gpu': MEDIUM_GPU}[target]
-                if not self.index.covers_extent(action.session_id, medium):
-                    if now - item.accepted_at > self.prefetch_timeout_s:
-                        finished.append(ActionResult(action_id, 'rejected', 'demote_target_missing'))
-                        self.pending.pop(action_id, None)
-                    continue
-                claims = set(self.claimed_tiers.get(action.session_id, frozenset()))
-                claims.discard(source)
-                claims.add(target)
-                self.claimed_tiers[action.session_id] = frozenset(claims)
-                finished.append(ActionResult(action_id, 'completed', item.note or 'demoted'))
-                self.pending.pop(action_id, None)
-                continue
-
-            if action.kind == 'release':
-                claims = set(self.claimed_tiers.get(action.session_id, frozenset()))
-                if action.source:
-                    claims.discard(action.source)
-                else:
-                    claims.clear()
-                self.claimed_tiers[action.session_id] = frozenset(claims)
-                finished.append(ActionResult(action_id, 'completed', item.note or 'released'))
-                self.pending.pop(action_id, None)
-                continue
-
-            if action.kind == 'retain':
-                finished.append(ActionResult(action_id, 'completed', item.note or 'retained'))
-                self.pending.pop(action_id, None)
-                continue
-
+            result = self._warm_result(item)
+            if result is not None:
+                del self.pending[action_id]
+                finished.append(result)
         return finished

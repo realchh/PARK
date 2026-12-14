@@ -21,7 +21,6 @@ ENFORCE_EAGER=1                     # 1/0
 VLLM_PORT=8000
 CONTROLLER_PORT=8765
 ADAPTER_PORT=8010
-KV_EVENTS_PORT=5557
 
 CPU_BYTES=$((16 * 1024 ** 3))       # OffloadingConnector + adapter CPU capacity
 ADAPTER_GPU_BYTES=$((8 * 1024 ** 3)) # adapter-reported GPU KV budget (edit to match machine)
@@ -60,7 +59,7 @@ esac
 RUN_ID=$(basename "$OUT")
 
 need() { command -v "$1" >/dev/null || { echo "missing: $1" >&2; exit 1; }; }
-need curl; need "$PYTHON"
+need curl; need "$PYTHON"; need "$VLLM_PYTHON"
 [[ -d park ]] || { echo "park/ missing (controller); merge policy onto main first" >&2; exit 1; }
 [[ -d adapter ]] || { echo "adapter/ missing" >&2; exit 1; }
 [[ -f benchmarks/run_replay.py ]] || { echo "benchmarks/run_replay.py missing" >&2; exit 1; }
@@ -80,6 +79,7 @@ mkdir -p "$OUT"
 exec > >(tee -a "$OUT/run.log") 2>&1
 
 PIDS=()
+KV_SOCKET_DIR=
 cleanup() {
   local pid
   trap - EXIT INT TERM
@@ -91,7 +91,11 @@ cleanup() {
   for pid in "${PIDS[@]:-}"; do
     kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
   done
-  [[ -n "$SSD_CREATED" && -d "${SSD_ROOT:-}" ]] && rm -rf "$SSD_ROOT"
+  if [[ -n "$KV_SOCKET_DIR" ]]; then
+    rm -f "$KV_SOCKET_DIR/events.sock"
+    rmdir "$KV_SOCKET_DIR"
+  fi
+  if [[ -n "$SSD_CREATED" && -d "${SSD_ROOT:-}" ]]; then rm -rf "$SSD_ROOT"; fi
 }
 trap cleanup EXIT INT TERM
 
@@ -104,8 +108,9 @@ start_bg() { # usage: start_bg log cmd…
 }
 
 wait_http() {
-  local url=$1 name=$2 timeout=${3:-300} t=0
-  until curl -sf "$url" >/dev/null 2>&1; do
+  local url=$1 name=$2 timeout=${3:-300} pid=$4 t=0
+  until curl -sf --max-time 1 "$url" >/dev/null 2>&1; do
+    kill -0 "$pid" 2>/dev/null || { echo "$name exited; see logs in $OUT" >&2; exit 1; }
     t=$((t + 1))
     if (( t >= timeout )); then echo "timeout waiting for $name ($url)" >&2; exit 1; fi
     sleep 1
@@ -114,19 +119,23 @@ wait_http() {
 }
 
 # KV transfer / events JSON for new vLLM OffloadingConnector
+# vLLM binds IPC endpoints. Keep the publisher inside a private directory.
+KV_SOCKET_DIR=$(mktemp -d /tmp/park-kv-XXXXXX)
+KV_ENDPOINT="ipc://$KV_SOCKET_DIR/events.sock"
 EXTRA=$(printf '"cpu_bytes_to_use": %s, "self_describing_kv_events": true' "$CPU_BYTES")
 if [[ "$ENABLE_SSD" == 1 ]]; then
   EXTRA=$(printf '%s, "spec_name": "TieringOffloadingSpec", "secondary_tiers": [{"type":"fs","root_dir":"%s","enable_kv_events":true,"locality":"LOCAL"}]' \
     "$EXTRA" "$SSD_ROOT")
 fi
 KV_TRANSFER=$(printf '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{%s}}' "$EXTRA")
-KV_EVENTS=$(printf '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"tcp://*:%s","topic":"kv-events"}' "$KV_EVENTS_PORT")
+KV_EVENTS=$(printf '{"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"%s","topic":"kv-events"}' "$KV_ENDPOINT")
 
 VLLM_CMD=(env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$GPU_INDEX"
   HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-0}" VLLM_NO_USAGE_STATS=1
   VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1
   "$VLLM_PYTHON" -m vllm.entrypoints.cli.main serve "$MODEL"
   --host 127.0.0.1 --port "$VLLM_PORT"
+  --enable-scale-out
   --served-model-name "$MODEL"
   --enable-prefix-caching --enable-prompt-tokens-details
   --max-model-len "$MAX_MODEL_LEN" --max-num-seqs "$MAX_NUM_SEQS"
@@ -139,34 +148,42 @@ if [[ "$ENABLE_YARN" == 1 ]]; then
 fi
 
 start_bg "$OUT/vllm.log" "${VLLM_CMD[@]}"
-wait_http "http://127.0.0.1:$VLLM_PORT/v1/models" vllm 600
+wait_http "http://127.0.0.1:$VLLM_PORT/v1/models" vllm 600 "${PIDS[-1]}"
 
 start_bg "$OUT/controller.log" \
   "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" --calibration-root "$CALIBRATION_ROOT"
-wait_http "http://127.0.0.1:$CONTROLLER_PORT/status" controller 60
+wait_http "http://127.0.0.1:$CONTROLLER_PORT/status" controller 60 "${PIDS[-1]}"
 CALIBRATION_ID=$(curl -sf "http://127.0.0.1:$CONTROLLER_PORT/status" | "$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["calibration_id"])')
 echo "calibration_id=$CALIBRATION_ID"
 
-ADAPTER_CMD=("$PYTHON" -m adapter
+PROBE_SESSION=$("$PYTHON" -c 'import uuid; print(f"park-readiness-{uuid.uuid4().hex}")')
+ADAPTER_CMD=("$VLLM_PYTHON" -m adapter
   --controller "http://127.0.0.1:$CONTROLLER_PORT"
   --vllm "http://127.0.0.1:$VLLM_PORT/v1/completions"
-  --kv-events "tcp://127.0.0.1:$KV_EVENTS_PORT"
+  --kv-events "$KV_ENDPOINT"
+  --probe-session "$PROBE_SESSION"
   --listen "127.0.0.1:$ADAPTER_PORT"
   --gpu-bytes "$ADAPTER_GPU_BYTES" --cpu-bytes "$CPU_BYTES"
   --calibration-id "$CALIBRATION_ID" --model "$MODEL" --stream-id "engine:$RUN_ID")
 [[ "$ENABLE_SSD" == 1 ]] && ADAPTER_CMD+=(--ssd-bytes "$SSD_BYTES")
 start_bg "$OUT/adapter.log" "${ADAPTER_CMD[@]}"
-# Adapter only accepts POST /v1/completions; readiness is the startup JSON line.
-for _ in $(seq 1 120); do
-  if grep -q '"adapter": "park-vllm"' "$OUT/adapter.log" 2>/dev/null; then
-    echo "adapter ready"
-    break
-  fi
-  # Bail early if the process died.
-  kill -0 "${PIDS[${#PIDS[@]}-1]}" 2>/dev/null || { echo "adapter exited; see $OUT/adapter.log" >&2; exit 1; }
-  sleep 0.5
+ADAPTER_URL="http://127.0.0.1:$ADAPTER_PORT"
+wait_http "$ADAPTER_URL/health" "adapter subscriber" 60 "${PIDS[-1]}"
+PROBE=$("$PYTHON" -c '
+import json, random, sys
+model, session_id = sys.argv[1:]
+rng = random.Random(session_id)
+print(json.dumps({"model": model, "session_id": session_id,
+                  "prompt": [rng.randrange(1000, 10000) for _ in range(128)],
+                  "max_tokens": 1, "temperature": 0}))
+' "$MODEL" "$PROBE_SESSION")
+for _ in 1 2 3; do
+  if curl -sf --max-time 1 "$ADAPTER_URL/ready" >/dev/null; then break; fi
+  curl -fsS --max-time 60 -H 'Content-Type: application/json' -d "$PROBE" \
+    "http://127.0.0.1:$VLLM_PORT/v1/completions" >"$OUT/kv-readiness-probe.json"
+  sleep 1
 done
-grep -q '"adapter": "park-vllm"' "$OUT/adapter.log" || { echo "adapter failed to start; see $OUT/adapter.log" >&2; exit 1; }
+wait_http "$ADAPTER_URL/ready" "adapter KV event probe" 5 "${PIDS[-1]}"
 
 REPLAY=("$PYTHON" benchmarks/run_replay.py
   --events "$EVENTS"
@@ -180,4 +197,5 @@ REPLAY=("$PYTHON" benchmarks/run_replay.py
 printf 'config MODE=%s SSD=%s YARN=%s CAP=%s MAX_MODEL_LEN=%s OUT=%s SSD_ROOT=%s\n' \
   "$MODE" "$ENABLE_SSD" "$ENABLE_YARN" "$CAP" "$MAX_MODEL_LEN" "$OUT" "${SSD_ROOT:-}"
 "${REPLAY[@]}"
+curl -fsS --max-time 2 "$ADAPTER_URL/ready" >/dev/null
 echo "replay finished → $OUT/replay"

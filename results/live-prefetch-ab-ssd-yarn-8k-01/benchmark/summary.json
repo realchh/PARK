@@ -1,0 +1,51 @@
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 8192,
+    "source": "ssd",
+    "fill_tokens": 10239,
+    "pairs": 8,
+    "warmup_pairs": 1,
+    "lead_ms": 5000.0,
+    "suffix_tokens": 256,
+    "output_tokens": 16,
+    "timeout": 25,
+    "out": "results/live-prefetch-ab-ssd-yarn-8k-01/benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "arms": {
+    "on_demand": {
+      "mean_ttft_ms": 576.2764523387887,
+      "median_ttft_ms": 576.536831445992,
+      "median_latency_ms": 1208.5181749425828,
+      "foreground_load_bytes": 3728736256,
+      "prefetch_load_bytes": 0,
+      "foreground_disk_read_bytes": 3728736256,
+      "prefetch_disk_read_bytes": 0
+    },
+    "prefetched": {
+      "mean_ttft_ms": 128.6799432709813,
+      "median_ttft_ms": 127.5588613934815,
+      "median_latency_ms": 710.4040009435266,
+      "foreground_load_bytes": 0,
+      "prefetch_load_bytes": 3728736256,
+      "foreground_disk_read_bytes": 0,
+      "prefetch_disk_read_bytes": 3728736256
+    }
+  },
+  "valid_pairs": 8,
+  "invalid_trials": 0,
+  "mean_paired_ttft_saving_ms": 447.59650906780735,
+  "median_signal_to_verified_prefetch_ms": 816.7514021042734
+}

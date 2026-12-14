@@ -38,9 +38,11 @@ KEEP_LONG=0                         # 1/0
 DELAY_MS=0
 CALIBRATION_ROOT=results
 OUT=${OUT:-}                        # empty → results/live-YYYYmmdd-HHMMSS
-PREFETCH_CHECK=${PREFETCH_CHECK:-0}  # 1 → isolated CPU prefetch verification instead of trace replay
+PREFETCH_CHECK=${PREFETCH_CHECK:-0}  # 1 → isolated prefetch verification instead of trace replay
 PREFETCH_PREFIX=${PREFETCH_PREFIX:-1024}
 PREFETCH_PAIRS=${PREFETCH_PAIRS:-0}  # positive → matched on-demand vs prefetched pairs
+PREFETCH_SOURCE=${PREFETCH_SOURCE:-}   # cpu or ssd, defaults to ssd in SSD mode
+PREFETCH_LEAD_MS=${PREFETCH_LEAD_MS:-}
 
 ENABLE_SSD=                         # empty → set by MODE (0/1)
 ENABLE_YARN=                        # empty → set by MODE (0/1)
@@ -58,6 +60,14 @@ PROFILE=legacy
 if [[ "$ENABLE_YARN" == 1 ]]; then PROFILE=yarn-128k; fi
 if (( CAP < 2 || CAP > MAX_MODEL_LEN )); then echo "Invalid replay cap for the model context." >&2; exit 2; fi
 if [[ "$PREFETCH_CHECK" == 1 ]] || (( PREFETCH_PAIRS > 0 )); then
+  if [[ -z "$PREFETCH_SOURCE" ]]; then
+    if [[ "$ENABLE_SSD" == 1 ]]; then PREFETCH_SOURCE=ssd; else PREFETCH_SOURCE=cpu; fi
+  fi
+  case "$PREFETCH_SOURCE" in
+    cpu) : "${PREFETCH_LEAD_MS:=1500}" ;;
+    ssd) ENABLE_SSD=1; : "${PREFETCH_LEAD_MS:=5000}" ;;
+    *) echo "PREFETCH_SOURCE must be cpu or ssd." >&2; exit 2 ;;
+  esac
   if (( PREFETCH_PREFIX < 1 || PREFETCH_PREFIX + 2 > CAP )); then
     echo "The prefetch check needs a positive prefix and room for two more tokens." >&2; exit 2
   fi
@@ -96,6 +106,9 @@ fi
 
 mkdir -p "$OUT"
 exec > >(tee -a "$OUT/run.log") 2>&1
+if [[ "$ENABLE_SSD" == 1 ]] && command -v findmnt >/dev/null; then
+  findmnt -T "$SSD_ROOT" -o SOURCE,FSTYPE,TARGET >"$OUT/ssd-filesystem.txt" || true
+fi
 
 PIDS=()
 KV_SOCKET_DIR=
@@ -213,6 +226,7 @@ if (( PREFETCH_PAIRS > 0 )); then
   "$VLLM_PYTHON" benchmarks/bench_live_prefetch.py \
     --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
     --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" --pairs "$PREFETCH_PAIRS" \
+    --source "$PREFETCH_SOURCE" --lead-ms "$PREFETCH_LEAD_MS" \
     --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/benchmark"
   exit
 fi
@@ -220,7 +234,7 @@ fi
 if [[ "$PREFETCH_CHECK" == 1 ]]; then
   "$VLLM_PYTHON" benchmarks/verify_live_prefetch.py \
     --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
-    --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" \
+    --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" --source "$PREFETCH_SOURCE" \
     --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/prefetch-verification.json"
   exit
 fi

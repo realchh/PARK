@@ -1,4 +1,4 @@
-"""Compare on-demand CPU restore with typing-triggered PARK prefetch on one vLLM server."""
+"""Compare on-demand offload restore with typing-triggered PARK prefetch."""
 import argparse
 import json
 from pathlib import Path
@@ -7,7 +7,9 @@ import statistics
 import time
 
 from generate_requests import http_client
-from verify_live_prefetch import counters, request_json, stage_prefix, verify_prefetch, wait_for
+from verify_live_prefetch import (
+    TOKEN_COUNTERS, counters, request_json, stage_prefix, validate_restore, verify_prefetch, wait_for,
+)
 
 
 ARMS = ('on_demand', 'prefetched')
@@ -47,20 +49,23 @@ def trial(args, arm, seed, record, post):
         record['cached_tokens'] = reply['usage']['prompt_tokens_details']['cached_tokens']
         after = wait_for(
             lambda: counters(metrics),
-            lambda m: m['prompt_tokens'] - before['prompt_tokens'] >= len(prompt),
+            lambda m: (
+                m['prompt_tokens'] - before['prompt_tokens'] >= len(prompt)
+                and (arm != 'on_demand' or args.source != 'ssd' or m['disk_read_bytes'] > before['disk_read_bytes'])
+            ),
             'foreground prompt and cache metrics', args.timeout,
         )
         delta = {key: after[key] - before[key] for key in before}
         record['foreground_metric_delta'] = delta
         if (delta['prompt_tokens'] != len(prompt)
-                or delta['host_cached_tokens'] + delta['device_cached_tokens'] != args.prefix_tokens
                 or record['cached_tokens'] != args.prefix_tokens
                 or record['output_tokens'] != args.output_tokens):
             raise RuntimeError('Foreground metrics did not account for exactly the intended request and prefix.')
         if arm == 'on_demand':
-            if delta['host_cached_tokens'] <= 0 or delta['load_bytes'] <= 0:
-                raise RuntimeError('On-demand foreground request did not restore KV from CPU.')
-        elif delta['host_cached_tokens'] or delta['load_bytes'] or delta['device_cached_tokens'] != args.prefix_tokens:
+            cold = record['before_prefetch']
+            validate_restore(delta, args.source, cold['tokens'], cold['size_bytes'] // cold['tokens'])
+        elif (delta['device_cached_tokens'] != args.prefix_tokens
+              or any(delta[key] for key in ('host_cached_tokens', 'disk_cached_tokens', 'load_bytes', 'disk_read_bytes'))):
             raise RuntimeError('Prefetched foreground request was not served from GPU cache.')
     finally:
         close_session(args.controller, session)
@@ -84,6 +89,8 @@ def summarize(rows, settings):
                 'median_latency_ms': statistics.median(row['latency_ms'] for row in observations),
                 'foreground_load_bytes': sum(row['foreground_metric_delta']['load_bytes'] for row in observations),
                 'prefetch_load_bytes': sum(row.get('metric_delta', {}).get('load_bytes', 0) for row in observations),
+                'foreground_disk_read_bytes': sum(row['foreground_metric_delta']['disk_read_bytes'] for row in observations),
+                'prefetch_disk_read_bytes': sum(row.get('metric_delta', {}).get('disk_read_bytes', 0) for row in observations),
             }
     if complete:
         result['mean_paired_ttft_saving_ms'] = statistics.mean(
@@ -100,6 +107,7 @@ def main():
     for name in ('controller', 'adapter', 'vllm', 'model'):
         parser.add_argument(f'--{name}', required=True)
     parser.add_argument('--prefix-tokens', type=int, required=True)
+    parser.add_argument('--source', choices=TOKEN_COUNTERS, default='cpu')
     parser.add_argument('--fill-tokens', type=int, required=True)
     parser.add_argument('--pairs', type=int, default=8)
     parser.add_argument('--warmup-pairs', type=int, default=1)

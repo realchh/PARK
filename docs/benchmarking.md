@@ -713,6 +713,29 @@ reports streamed TTFT, response latency, and KV transfer bytes for complete
 valid pairs. The check isolates CPU restore and completed prefetch without
 foreground admission pressure or trace replay.
 
+### Live SSD restore benchmark
+
+`PREFETCH_SOURCE=ssd` enables the vLLM filesystem tier in the same paired
+benchmark. Use a bounded CPU tier so the fill request removes the complete
+primed prefix from both GPU and CPU while its SSD replica remains available.
+The runner waits for the filesystem jobs to drain before measuring. It
+checks disk-sourced cache hits and filesystem read bytes independently from
+CPU-to-GPU transfer bytes. Both arms use the same five-second lead by default.
+
+```bash
+MODE=yarn PREFETCH_SOURCE=ssd PREFETCH_PAIRS=8 PREFETCH_PREFIX=8192 \
+  CAP=10240 MAX_MODEL_LEN=10240 CPU_BYTES=536870912 \
+  OUT=results/live-prefetch-ab-ssd-yarn-8k-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+For 36K, use `PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960` and
+`CPU_BYTES=2281701376`. For a single isolated verification, replace
+`PREFETCH_PAIRS=8` with `PREFETCH_CHECK=1`. The launcher records the mounted
+filesystem and removes its temporary SSD files at teardown. During
+restoration, vLLM promotes KV from SSD into its host tier and uploads it to
+GPU. The two byte counters describe those two legs of the transfer.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training

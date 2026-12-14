@@ -1,0 +1,78 @@
+started pid=422557 log=results/live-prefetch-ab-ssd-yarn-36k-01/controller.log: python3 -m park.receiver --run-id live-prefetch-ab-ssd-yarn-36k-01 --port 18765 --calibration-root results --profile yarn-128k --max-prefix-tokens 40960
+controller ready
+calibration_id=yarn-128k:42ffdbf405f2921e
+started pid=422570 log=results/live-prefetch-ab-ssd-yarn-36k-01/vllm.log: env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1 /tmp/park-vllm-035.rYW1q5/bin/python -m vllm.entrypoints.cli.main serve /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --host 127.0.0.1 --port 18300 --enable-scale-out --served-model-name /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --enable-prefix-caching --enable-prompt-tokens-details --max-model-len 40960 --max-num-seqs 2 --dtype float16 --gpu-memory-utilization 0.5 --kv-transfer-config {"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"cpu_bytes_to_use": 2281701376, "self_describing_kv_events": true, "spec_name": "TieringOffloadingSpec", "secondary_tiers": [{"type":"fs","root_dir":"/home/nwibawa/CS854/PARK/results/park-ssd-ued68W","enable_kv_events":true,"locality":"LOCAL"}]}} --kv-events-config {"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"ipc:///tmp/park-kv-tNAdXA/events.sock","topic":"kv-events"} --enforce-eager --hf-overrides {"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}} --kv-cache-memory-bytes 2356150272 --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02
+vllm ready
+started pid=423029 log=results/live-prefetch-ab-ssd-yarn-36k-01/adapter.log: /tmp/park-vllm-035.rYW1q5/bin/python -m adapter --controller http://127.0.0.1:18765 --vllm http://127.0.0.1:18300/v1/completions --kv-events ipc:///tmp/park-kv-tNAdXA/events.sock --probe-session park-readiness-58c5da7a16654d99b6761eb9ccf8ea38 --listen 127.0.0.1:18310 --gpu-bytes 8589934592 --cpu-bytes 2281701376 --calibration-id yarn-128k:42ffdbf405f2921e --model /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --max-model-len 40960 --stream-id engine:live-prefetch-ab-ssd-yarn-36k-01 --ssd-bytes 53687091200
+adapter subscriber ready
+adapter KV event probe ready
+pair=0 on_demand warmup: 2072.2 ms TTFT
+pair=0 prefetched warmup: 173.3 ms TTFT
+pair=1 prefetched measured: 174.5 ms TTFT
+pair=1 on_demand measured: 2007.3 ms TTFT
+pair=2 on_demand measured: 2017.0 ms TTFT
+pair=2 prefetched measured: 172.5 ms TTFT
+pair=3 prefetched measured: 182.2 ms TTFT
+pair=3 on_demand measured: 2023.7 ms TTFT
+pair=4 on_demand measured: 2032.4 ms TTFT
+pair=4 prefetched measured: 180.0 ms TTFT
+pair=5 prefetched measured: 184.6 ms TTFT
+pair=5 on_demand measured: 1995.3 ms TTFT
+pair=6 on_demand measured: 2023.6 ms TTFT
+pair=6 prefetched measured: 197.2 ms TTFT
+pair=7 prefetched measured: 181.8 ms TTFT
+pair=7 on_demand measured: 2029.3 ms TTFT
+pair=8 on_demand measured: 2023.1 ms TTFT
+pair=8 prefetched measured: 195.2 ms TTFT
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 36864,
+    "source": "ssd",
+    "fill_tokens": 40959,
+    "pairs": 8,
+    "warmup_pairs": 1,
+    "lead_ms": 5000.0,
+    "suffix_tokens": 256,
+    "output_tokens": 16,
+    "timeout": 25,
+    "out": "results/live-prefetch-ab-ssd-yarn-36k-01/benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "arms": {
+    "on_demand": {
+      "mean_ttft_ms": 2018.959735170938,
+      "median_ttft_ms": 2023.316477658227,
+      "median_latency_ms": 2773.8564948085696,
+      "foreground_load_bytes": 16882073600,
+      "prefetch_load_bytes": 0,
+      "foreground_disk_read_bytes": 16882073600,
+      "prefetch_disk_read_bytes": 0
+    },
+    "prefetched": {
+      "mean_ttft_ms": 183.5049333749339,
+      "median_ttft_ms": 182.01297265477479,
+      "median_latency_ms": 821.8363774940372,
+      "foreground_load_bytes": 0,
+      "prefetch_load_bytes": 16882073600,
+      "foreground_disk_read_bytes": 0,
+      "prefetch_disk_read_bytes": 16882073600
+    }
+  },
+  "valid_pairs": 8,
+  "invalid_trials": 0,
+  "mean_paired_ttft_saving_ms": 1835.4548017960042,
+  "median_signal_to_verified_prefetch_ms": 2492.388012818992
+}
+tearing down…

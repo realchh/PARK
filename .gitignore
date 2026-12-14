@@ -12,6 +12,9 @@ data/raw/
 # macOS
 .DS_Store
 
+# Temporary vLLM SSD KV files. The launcher keeps run summaries separately.
+/results/park-ssd-*/
+
 # Full event exports are >100 MB; regenerate with scripts/export_events.py. The 200-session sample is kept.
 data/events/*.csv
 !data/events/*_n200.csv

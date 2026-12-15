@@ -179,7 +179,8 @@ def run(sessions, post, model, speed=60.0, cap=CAP, seed=0, log=None, t0=None, s
             prompt_hash = hashlib.sha256(json.dumps(prompt, separators=(',', ':')).encode()).hexdigest()
             sent = time.monotonic()
             record = {'session_id': q.session_id, 'round_index': q.round_index,
-                      'trace_time': q.trace_time, 'late_ms': round(1000 * max(0.0, sent - start - due), 3),
+                      'trace_time': q.trace_time, 'sent_at': time.time(),
+                      'late_ms': round(1000 * max(0.0, sent - start - due), 3),
                       'trace_input_tokens': q.input_tokens, 'prompt_tokens': len(prompt),
                       'max_tokens': output_len(q, cap), 'capped': capped(q, cap), 'prompt_sha256': prompt_hash}
             try:

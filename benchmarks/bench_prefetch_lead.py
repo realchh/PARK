@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import random
+import shutil
 import statistics
 import time
 import uuid
@@ -127,12 +128,19 @@ def main():
     parser.add_argument('--abandon-ms', type=float, nargs='+', default=(100, 3000))
     parser.add_argument('--abandon-only', action='store_true', help='Repeat the withdrawal cases without demand trials')
     parser.add_argument('--repeats', type=int, default=2)
+    parser.add_argument('--first-repetition', type=int, default=0, help='Repetition index to start with when resuming a sweep')
+    parser.add_argument('--seed', type=int, default=0, help='First seed for synthetic prompts in this run')
+    parser.add_argument('--disk-dir', type=Path, help='Filesystem cache directory to check before each trial')
+    parser.add_argument('--min-disk-free-mib', type=int, default=0)
     parser.add_argument('--timeout', type=float, default=25)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
-    if (args.repeats <= 0 or args.prefix_tokens <= 0 or args.prefix_tokens + 272 > args.fill_tokens + 1
+    if (args.repeats <= 0 or args.first_repetition < 0 or args.prefix_tokens <= 0
+            or args.prefix_tokens + 272 > args.fill_tokens + 1
             or any(not math.isfinite(x) or x < 0 for x in (*args.leads_ms, *args.abandon_ms))):
         parser.error('Use nonnegative delays, positive repetitions, and a prefix that fits with the suffix.')
+    if args.min_disk_free_mib < 0 or (args.min_disk_free_mib and args.disk_dir is None):
+        parser.error('A positive minimum disk reserve requires --disk-dir.')
     settings = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
     settings['calibration'] = request_json(f'{args.controller}/status')
     cases = [] if args.abandon_only else [('no_signal', max(args.leads_ms))]
@@ -144,12 +152,14 @@ def main():
     rows = []
     summary_path = args.out / 'summary.json'
     with (args.out / 'trials.jsonl').open('w', buffering=1) as log:
-        for repetition in range(args.repeats):
+        for repetition in range(args.first_repetition, args.first_repetition + args.repeats):
             order = cases if repetition % 2 == 0 else reversed(cases)
             for case, offset in order:
+                if args.disk_dir is not None and shutil.disk_usage(args.disk_dir).free < args.min_disk_free_mib * 2**20:
+                    raise SystemExit(f'Filesystem reserve reached. Split the remaining trials into a fresh run. See {args.out}.')
                 row = {'case': case, 'offset_ms': offset, 'repetition': repetition}
                 try:
-                    one_trial(args, post, row, len(rows))
+                    one_trial(args, post, row, args.seed + len(rows))
                 except (KeyError, RuntimeError, ValueError, OSError) as exc:
                     row.update(status='invalid', error=str(exc))
                 else:

@@ -56,6 +56,20 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu', 'gpu'})
         self.assertEqual(self.controller.pending_actions, ())
 
+    def test_adapter_capabilities_skip_unsupported_actions_across_snapshots(self):
+        self.controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock,
+                                     supported_actions={('prefetch', 'ssd'), ('cancel', None)})
+        caches = (cache('closed', 'ssd'), cache('idle', 'gpu'), cache('a', 'ssd'))
+        self.assertEqual(self.controller.observe(EngineSnapshot(1, 100, 100, 100, caches)), [])
+        self.assertEqual(self.controller.handle(self.event('closed', sid='closed')), [])
+        self.clock.advance(9)
+        self.assertEqual(self.controller.observe(EngineSnapshot(2, 100, 100, 100, caches)), [])
+        prefetch, = self.controller.handle(self.event('typing'))
+        self.assertEqual((prefetch.kind, prefetch.source), ('prefetch', 'ssd'))
+        cancel, = self.controller.handle(self.event('away', sequence=2))
+        self.assertEqual(cancel.cancels_action_id, prefetch.action_id)
+        self.assertEqual(set(self.controller.stats), {'issued_prefetch', 'issued_cancel'})
+
     def test_first_signal_can_predate_initial_snapshot_observation(self):
         self.clock.advance(100)
         self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))

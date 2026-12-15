@@ -1,0 +1,178 @@
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 36864,
+    "fill_tokens": 40959,
+    "source": "cpu",
+    "leads_ms": [
+      0.0,
+      100.0,
+      250.0,
+      400.0,
+      600.0,
+      1000.0
+    ],
+    "abandon_ms": [
+      100.0,
+      250.0,
+      400.0,
+      600.0,
+      1000.0
+    ],
+    "abandon_only": false,
+    "repeats": 12,
+    "seed": 0,
+    "disk_dir": null,
+    "min_disk_free_mib": 0,
+    "timeout": 25,
+    "out": "results/overnight-2026-12-15/lead-cpu-36k-retry/lead-benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 2,
+      "gpu_cache_held_bytes": 7340032,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "groups": [
+    {
+      "case": "no_signal",
+      "offset_ms": 1000.0,
+      "trials": 11,
+      "gpu_ready": 0,
+      "median_ttft_ms": 469.94055714458227,
+      "total_load_bytes": 23212851200,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 0.0,
+      "trials": 11,
+      "gpu_ready": 0,
+      "median_ttft_ms": 472.4037158302963,
+      "total_load_bytes": 23212851200,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 11
+    },
+    {
+      "case": "lead",
+      "offset_ms": 100.0,
+      "trials": 11,
+      "gpu_ready": 0,
+      "median_ttft_ms": 389.8225068114698,
+      "total_load_bytes": 23212851200,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 11
+    },
+    {
+      "case": "lead",
+      "offset_ms": 250.0,
+      "trials": 11,
+      "gpu_ready": 0,
+      "median_ttft_ms": 250.87967002764344,
+      "total_load_bytes": 23212851200,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 11
+    },
+    {
+      "case": "lead",
+      "offset_ms": 400.0,
+      "trials": 12,
+      "gpu_ready": 0,
+      "median_ttft_ms": 170.29216373339295,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 8,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 600.0,
+      "trials": 12,
+      "gpu_ready": 12,
+      "median_ttft_ms": 161.56797809526324,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 12,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1000.0,
+      "trials": 12,
+      "gpu_ready": 12,
+      "median_ttft_ms": 167.24327998235822,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 12,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 100.0,
+      "trials": 12,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 12
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 250.0,
+      "trials": 12,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 6330777600,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 12
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 400.0,
+      "trials": 12,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 1,
+      "cancellations": 11
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 600.0,
+      "trials": 12,
+      "gpu_ready": 12,
+      "median_ttft_ms": null,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 12,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 1000.0,
+      "trials": 12,
+      "gpu_ready": 12,
+      "median_ttft_ms": null,
+      "total_load_bytes": 25323110400,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 12,
+      "cancellations": 0
+    }
+  ],
+  "invalid_trials": 0
+}

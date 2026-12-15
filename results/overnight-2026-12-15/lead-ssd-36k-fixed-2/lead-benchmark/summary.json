@@ -1,0 +1,203 @@
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 36864,
+    "fill_tokens": 40959,
+    "source": "ssd",
+    "leads_ms": [
+      0.0,
+      500.0,
+      1000.0,
+      1500.0,
+      2000.0,
+      2500.0,
+      3000.0,
+      4000.0
+    ],
+    "abandon_ms": [
+      100.0,
+      500.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    "abandon_only": false,
+    "repeats": 4,
+    "first_repetition": 0,
+    "seed": 112,
+    "disk_dir": "/home/nwibawa/CS854/PARK/results/park-ssd-W4GDUh",
+    "min_disk_free_mib": 65536,
+    "timeout": 25,
+    "out": "results/overnight-2026-12-15/lead-ssd-36k-fixed-2/lead-benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "gpu_cache_held_bytes": 7340032,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "groups": [
+    {
+      "case": "no_signal",
+      "offset_ms": 4000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2014.8483004886657,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 0.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2036.3616256508976,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 1546.793135581538,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 1058.4255454596132,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 573.6617692746222,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 2000.0,
+      "trials": 4,
+      "gpu_ready": 1,
+      "median_ttft_ms": 197.94190442189574,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 3,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 2500.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 181.41784728504717,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 3000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 175.65360898151994,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 4000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 175.3063949290663,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 100.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 6330777600,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 1000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 2000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 3,
+      "cancellations": 2
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 3000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": null,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    }
+  ],
+  "invalid_trials": 0
+}

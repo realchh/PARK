@@ -1,0 +1,267 @@
+started pid=456682 log=results/overnight-2026-12-15/lead-ssd-36k-fixed-0/controller.log: python3 -m park.receiver --run-id lead-ssd-36k-fixed-0 --port 18765 --calibration-root results --profile yarn-128k --max-prefix-tokens 40960 --adapter-mode vllm-http --trace-actions
+controller ready
+calibration_id=yarn-128k:42ffdbf405f2921e
+started pid=456691 log=results/overnight-2026-12-15/lead-ssd-36k-fixed-0/vllm.log: env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1 /tmp/park-vllm-035.rYW1q5/bin/python -m vllm.entrypoints.cli.main serve /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --host 127.0.0.1 --port 18300 --enable-scale-out --served-model-name /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --enable-prefix-caching --enable-prompt-tokens-details --max-model-len 40960 --max-num-seqs 2 --dtype float16 --gpu-memory-utilization 0.5 --kv-transfer-config {"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"cpu_bytes_to_use": 2281701376, "self_describing_kv_events": true, "spec_name": "TieringOffloadingSpec", "secondary_tiers": [{"type":"fs","root_dir":"/home/nwibawa/CS854/PARK/results/park-ssd-Sf1l2o","enable_kv_events":true,"locality":"LOCAL"}]}} --kv-events-config {"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"ipc:///tmp/park-kv-gyokU3/events.sock","topic":"kv-events"} --enforce-eager --hf-overrides {"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}} --kv-cache-memory-bytes 2356150272 --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02
+vllm ready
+started pid=457466 log=results/overnight-2026-12-15/lead-ssd-36k-fixed-0/adapter.log: /tmp/park-vllm-035.rYW1q5/bin/python -m adapter --controller http://127.0.0.1:18765 --vllm http://127.0.0.1:18300/v1/completions --kv-events ipc:///tmp/park-kv-gyokU3/events.sock --probe-session park-readiness-4b8d4b5070b14cd988d0708b9e5fa131 --listen 127.0.0.1:18310 --gpu-bytes 8589934592 --cpu-bytes 2281701376 --calibration-id yarn-128k:42ffdbf405f2921e --model /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --max-model-len 40960 --stream-id engine:lead-ssd-36k-fixed-0 --ssd-bytes 53687091200
+adapter subscriber ready
+adapter KV event probe ready
+no_signal at 4000 ms: 2075.139921158552
+lead at 0 ms: 2086.7746341973543
+lead at 500 ms: 1539.2354046925902
+lead at 1000 ms: 1030.8357598260045
+lead at 1500 ms: 535.7081112451851
+lead at 2000 ms: 191.91234512254596
+lead at 2500 ms: 184.8002071492374
+lead at 3000 ms: 182.3371732607484
+lead at 4000 ms: 178.16775618121028
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 500 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 1000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 2000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 0, 'result_cancel_rejected': 1}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 2000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 1000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 500 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 4000 ms: 171.34999623522162
+lead at 3000 ms: 184.06471610069275
+lead at 2500 ms: 174.88509276881814
+lead at 2000 ms: 177.77794925495982
+lead at 1500 ms: 589.6234549582005
+lead at 1000 ms: 1090.728972107172
+lead at 500 ms: 1572.3193450830877
+lead at 0 ms: 2049.182386137545
+no_signal at 4000 ms: 2026.0596182197332
+no_signal at 4000 ms: 2037.127884104848
+lead at 0 ms: 2030.7648852467537
+lead at 500 ms: 1530.1551362499595
+lead at 1000 ms: 1046.5057138353586
+lead at 1500 ms: 574.503421317786
+lead at 2000 ms: 191.31746515631676
+lead at 2500 ms: 173.15763933584094
+lead at 3000 ms: 172.44138522073627
+lead at 4000 ms: 170.85576988756657
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 500 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 1000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 2000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 2000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 0, 'result_cancel_rejected': 1}
+abandoned at 1000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 500 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 4000 ms: 175.65575893968344
+lead at 3000 ms: 176.37154925614595
+lead at 2500 ms: 177.86027863621712
+lead at 2000 ms: 173.70758019387722
+lead at 1500 ms: 587.8298319876194
+lead at 1000 ms: 1072.27280177176
+lead at 500 ms: 1531.8018151447177
+lead at 0 ms: 2052.86811478436
+no_signal at 4000 ms: 2016.1289288662374
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 36864,
+    "fill_tokens": 40959,
+    "source": "ssd",
+    "leads_ms": [
+      0.0,
+      500.0,
+      1000.0,
+      1500.0,
+      2000.0,
+      2500.0,
+      3000.0,
+      4000.0
+    ],
+    "abandon_ms": [
+      100.0,
+      500.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    "abandon_only": false,
+    "repeats": 4,
+    "seed": 0,
+    "disk_dir": "/home/nwibawa/CS854/PARK/results/park-ssd-Sf1l2o",
+    "min_disk_free_mib": 65536,
+    "timeout": 25,
+    "out": "results/overnight-2026-12-15/lead-ssd-36k-fixed-0/lead-benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "gpu_cache_held_bytes": 7340032,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "groups": [
+    {
+      "case": "no_signal",
+      "offset_ms": 4000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2031.5937511622906,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 0.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2051.0252504609525,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 1535.518609918654,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 1059.3892578035593,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 581.1666266527027,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 2000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": 184.5477072056383,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 2,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 2500.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 176.37268570251763,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 3000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 179.35436125844717,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 4000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": 173.50287758745253,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 100.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 500.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 1000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 0,
+      "cancellations": 4
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 2000.0,
+      "trials": 4,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 2
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 3000.0,
+      "trials": 4,
+      "gpu_ready": 4,
+      "median_ttft_ms": null,
+      "total_load_bytes": 8441036800,
+      "total_disk_read_bytes": 8441036800,
+      "prefetch_completed": 4,
+      "cancellations": 0
+    }
+  ],
+  "invalid_trials": 0
+}
+tearing down…

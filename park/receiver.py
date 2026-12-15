@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
 import sys
+import time
 
 from .controller import Controller
 from .emitter_adapter import EmitterAdapter
@@ -26,9 +27,14 @@ def decode_snapshot(payload):
 
 class Router:
     """Transport-independent routing, tested without opening a network socket."""
-    def __init__(self, controller, run_id, context_at=None):
+    def __init__(self, controller, run_id, context_at=None, *, trace_actions=False):
         self.controller = controller
         self.emitter = EmitterAdapter(run_id, controller.clock, context_at)
+        self.trace_actions = trace_actions
+
+    def log_actions(self, origin, actions):
+        if self.trace_actions and actions:
+            print(json.dumps({'at': time.time(), 'origin': origin, 'actions': actions}), flush=True)
 
     def dispatch(self, method, path, payload=None):
         c = self.controller
@@ -49,7 +55,17 @@ class Router:
         if method != 'POST' or not isinstance(payload, dict):
             raise ValueError('Unknown endpoint or invalid JSON object.')
         if path == '/events':
-            actions = c.handle(self.emitter.event(payload))
+            event = self.emitter.event(payload)
+            actions = c.handle(event)
+            if self.trace_actions and event.kind == 'typing':
+                state = c.session_state(event.session_id)
+                caches = c.snapshot.caches if c.snapshot is not None else ()
+                print(json.dumps({'at': time.time(), 'typing': {
+                    'session_id': event.session_id, 'seq': event.sequence,
+                    'active': state['active'] if state else None,
+                    'caches': [{**asdict(e), 'tiers': sorted(e.tiers)} for e in caches
+                               if e.session_id == event.session_id],
+                }}), flush=True)
         elif path == '/engine/events':
             if payload.get('kind') not in ('request_started', 'request_finished', 'reset'):
                 raise ValueError('Engine events must be request lifecycle or context resets.')
@@ -60,6 +76,8 @@ class Router:
             result = dict(payload)
             snapshot = result.pop('snapshot', None)
             actions = c.complete(ActionResult(**result), decode_snapshot(snapshot) if snapshot is not None else None)
+            if self.trace_actions:
+                print(json.dumps({'at': time.time(), 'feedback': result}), flush=True)
         elif path == '/engine/pressure':
             pressure = dict(payload)
             if pressure.get('snapshot') is not None:
@@ -67,7 +85,9 @@ class Router:
             actions = c.pressure(**pressure)
         else:
             raise ValueError('Unknown controller endpoint.')
-        return {'actions': [asdict(a) for a in actions]}
+        actions = [asdict(a) for a in actions]
+        self.log_actions(path, actions)
+        return {'actions': actions}
 
 
 class ControllerServer(HTTPServer):
@@ -77,7 +97,9 @@ class ControllerServer(HTTPServer):
 
     def service_actions(self):
         # Timers continue while HTTP is idle; issued actions remain pollable until accepted.
-        self.router.controller.tick()
+        actions = self.router.controller.tick()
+        if self.router.trace_actions and actions:
+            self.router.log_actions('timer', [asdict(a) for a in actions])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -126,6 +148,9 @@ def main(argv=None):
     p.add_argument('--profile', choices=PROFILES, default='legacy')
     p.add_argument('--max-prefix-tokens', type=int,
                    help='Reject startup when the planned replay cap exceeds the measured curve.')
+    p.add_argument('--trace-actions', action='store_true', help='Write timestamped actions and engine feedback to stdout.')
+    p.add_argument('--adapter-mode', choices=('vllm-http', 'vllm-scheduler'),
+                   help='Limit proposals to operations available in the selected vLLM adapter.')
     a = p.parse_args(argv)
     if not 0 <= a.port <= 65535:
         p.error('Port must be between zero and 65535.')
@@ -138,13 +163,19 @@ def main(argv=None):
     profile_id = 'legacy-native-16k' if a.profile == 'legacy' else a.profile
     digest = hashlib.sha256(json.dumps(costs.sources, sort_keys=True).encode()).hexdigest()[:16]
     identity = f'{profile_id}:{digest}'
-    controller = Controller(costs, calibration_id=identity)
-    router = Router(controller, a.run_id)
+    supported_actions = None
+    if a.adapter_mode is not None:
+        supported_actions = {('prefetch', 'cpu'), ('prefetch', 'ssd'), ('cancel', None)}
+        if a.adapter_mode == 'vllm-scheduler':
+            supported_actions.update({('demote', 'gpu'), ('release', 'gpu')})
+    controller = Controller(costs, calibration_id=identity, supported_actions=supported_actions)
+    router = Router(controller, a.run_id, trace_actions=a.trace_actions)
     with ControllerServer(('127.0.0.1', a.port), router) as server:
         print(json.dumps({'url': f'http://127.0.0.1:{server.server_port}/events',
                           'run_id': a.run_id, 'calibration_id': identity,
                           'calibration_profile': a.profile,
                           'max_calibrated_tokens': costs.max_tokens,
+                          'adapter_mode': a.adapter_mode,
                           'mode': 'signals accepted; engine feedback/execution must be provided by adapter'}), flush=True)
         try:
             server.serve_forever(poll_interval=.1)

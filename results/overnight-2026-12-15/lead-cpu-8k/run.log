@@ -1,0 +1,376 @@
+started pid=436282 log=results/overnight-2026-12-15/lead-cpu-8k/controller.log: python3 -m park.receiver --run-id lead-cpu-8k --port 18765 --calibration-root results --profile yarn-128k --max-prefix-tokens 10240
+controller ready
+calibration_id=yarn-128k:42ffdbf405f2921e
+started pid=436291 log=results/overnight-2026-12-15/lead-cpu-8k/vllm.log: env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1 /tmp/park-vllm-035.rYW1q5/bin/python -m vllm.entrypoints.cli.main serve /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --host 127.0.0.1 --port 18300 --enable-scale-out --served-model-name /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --enable-prefix-caching --enable-prompt-tokens-details --max-model-len 10240 --max-num-seqs 2 --dtype float16 --gpu-memory-utilization 0.5 --kv-transfer-config {"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"cpu_bytes_to_use": 2147483648, "self_describing_kv_events": true}} --kv-events-config {"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"ipc:///tmp/park-kv-3xGNsD/events.sock","topic":"kv-events"} --enforce-eager --hf-overrides {"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}} --kv-cache-memory-bytes 594542592 --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02
+vllm ready
+started pid=436839 log=results/overnight-2026-12-15/lead-cpu-8k/adapter.log: /tmp/park-vllm-035.rYW1q5/bin/python -m adapter --controller http://127.0.0.1:18765 --vllm http://127.0.0.1:18300/v1/completions --kv-events ipc:///tmp/park-kv-3xGNsD/events.sock --probe-session park-readiness-2e42c7cf3d304bab86f2525f7ee4e171 --listen 127.0.0.1:18310 --gpu-bytes 8589934592 --cpu-bytes 2147483648 --calibration-id yarn-128k:42ffdbf405f2921e --model /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --max-model-len 10240 --stream-id engine:lead-cpu-8k
+adapter subscriber ready
+adapter KV event probe ready
+no_signal at 800 ms: 174.23853371292353
+lead at 0 ms: 214.37753178179264
+lead at 50 ms: 200.86652413010597
+lead at 100 ms: 165.09824572131038
+lead at 200 ms: 118.11606818810105
+lead at 400 ms: 111.06177000328898
+lead at 800 ms: 111.989326775074
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 120.34907191991806
+lead at 400 ms: 123.36112605407834
+lead at 200 ms: 106.23358096927404
+lead at 100 ms: 154.35169823467731
+lead at 50 ms: 207.973456941545
+lead at 0 ms: 223.73946011066437
+no_signal at 800 ms: 225.77373310923576
+no_signal at 800 ms: 167.48178889974952
+lead at 0 ms: 204.86296620219946
+lead at 50 ms: 178.07358875870705
+lead at 100 ms: 138.9912967570126
+lead at 200 ms: 105.85997486487031
+lead at 400 ms: 111.37245502322912
+lead at 800 ms: 115.36976415663958
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 119.95198298245668
+lead at 400 ms: 119.65405661612749
+lead at 200 ms: 109.39214890822768
+lead at 100 ms: 146.08891820535064
+lead at 50 ms: 163.37859304621816
+lead at 0 ms: 199.31351672858
+no_signal at 800 ms: 207.58187817409635
+no_signal at 800 ms: 199.60900489240885
+lead at 0 ms: 197.9184914380312
+lead at 50 ms: 159.70373805612326
+lead at 100 ms: 166.32890328764915
+lead at 200 ms: 115.22551206871867
+lead at 400 ms: 119.37377043068409
+lead at 800 ms: 125.36696065217257
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 123.88160405680537
+lead at 400 ms: 113.54541778564453
+lead at 200 ms: 108.04265504702926
+lead at 100 ms: 143.8055499456823
+lead at 50 ms: 163.41623989865184
+lead at 0 ms: 199.51719231903553
+no_signal at 800 ms: 207.71878398954868
+no_signal at 800 ms: 207.24593196064234
+lead at 0 ms: 198.00203200429678
+lead at 50 ms: 192.9830089211464
+lead at 100 ms: 160.08299915120006
+lead at 200 ms: 119.34079928323627
+lead at 400 ms: 122.26700503379107
+lead at 800 ms: 123.95283440127969
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 120.57734001427889
+lead at 400 ms: 119.96787087991834
+lead at 200 ms: 107.32679115608335
+lead at 100 ms: 148.28714914619923
+lead at 50 ms: 161.65715688839555
+lead at 0 ms: 204.8213821835816
+no_signal at 800 ms: 207.04862382262945
+no_signal at 800 ms: 207.15062087401748
+lead at 0 ms: 197.42994103580713
+lead at 50 ms: 168.76394301652908
+lead at 100 ms: 168.78821421414614
+lead at 200 ms: 106.13761562854052
+lead at 400 ms: 114.23755483701825
+lead at 800 ms: 120.79841503873467
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 126.16413785144687
+lead at 400 ms: 114.84995717182755
+lead at 200 ms: 101.53044620528817
+lead at 100 ms: 176.29429465159774
+lead at 50 ms: 190.1288810186088
+lead at 0 ms: 200.28384495526552
+no_signal at 800 ms: 203.88483023270965
+no_signal at 800 ms: 207.1480629965663
+lead at 0 ms: 205.0782861188054
+lead at 50 ms: 209.76023515686393
+lead at 100 ms: 141.18514070287347
+lead at 200 ms: 107.54572181031108
+lead at 400 ms: 114.42386638373137
+lead at 800 ms: 117.41075292229652
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 115.0824180804193
+lead at 400 ms: 114.1311670653522
+lead at 200 ms: 104.83976965770125
+lead at 100 ms: 143.72695796191692
+lead at 50 ms: 184.03773196041584
+lead at 0 ms: 201.31726702675223
+no_signal at 800 ms: 206.43123099580407
+no_signal at 800 ms: 206.66591869667172
+lead at 0 ms: 205.6891703978181
+lead at 50 ms: 183.30013519153
+lead at 100 ms: 140.25312196463346
+lead at 200 ms: 106.15468118339777
+lead at 400 ms: 116.2853972055018
+lead at 800 ms: 120.76465785503387
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 120.05175976082683
+lead at 400 ms: 117.46414005756378
+lead at 200 ms: 112.00883239507675
+lead at 100 ms: 146.045018453151
+lead at 50 ms: 188.9993268996477
+lead at 0 ms: 201.46736409515142
+no_signal at 800 ms: 206.03971602395177
+no_signal at 800 ms: 205.94110991805792
+lead at 0 ms: 200.71370294317603
+lead at 50 ms: 210.47539915889502
+lead at 100 ms: 146.5222528204322
+lead at 200 ms: 106.19944892823696
+lead at 400 ms: 110.47525610774755
+lead at 800 ms: 120.20114529877901
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 800 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 400 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 200 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 50 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 800 ms: 122.40483611822128
+lead at 400 ms: 116.4647052064538
+lead at 200 ms: 104.49598077684641
+lead at 100 ms: 146.5808362700045
+lead at 50 ms: 184.60616236552596
+lead at 0 ms: 199.77313373237848
+no_signal at 800 ms: 202.6952700689435
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 8192,
+    "fill_tokens": 10239,
+    "source": "cpu",
+    "leads_ms": [
+      0.0,
+      50.0,
+      100.0,
+      200.0,
+      400.0,
+      800.0
+    ],
+    "abandon_ms": [
+      50.0,
+      100.0,
+      200.0,
+      400.0,
+      800.0
+    ],
+    "abandon_only": false,
+    "repeats": 16,
+    "timeout": 25,
+    "out": "results/overnight-2026-12-15/lead-cpu-8k/lead-benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "gpu_cache_held_bytes": 7340032,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "groups": [
+    {
+      "case": "no_signal",
+      "offset_ms": 800.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": 206.5485748462379,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 0.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": 201.01548498496413,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 9
+    },
+    {
+      "case": "lead",
+      "offset_ms": 50.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": 184.3219471629709,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 15
+    },
+    {
+      "case": "lead",
+      "offset_ms": 100.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": 146.55154454521835,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 11
+    },
+    {
+      "case": "lead",
+      "offset_ms": 200.0,
+      "trials": 16,
+      "gpu_ready": 2,
+      "median_ttft_ms": 106.7801860626787,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 16,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 400.0,
+      "trials": 16,
+      "gpu_ready": 16,
+      "median_ttft_ms": 115.56767718866467,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 16,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 800.0,
+      "trials": 16,
+      "gpu_ready": 16,
+      "median_ttft_ms": 120.46320596709847,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 16,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 50.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 16
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 100.0,
+      "trials": 16,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 16
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 200.0,
+      "trials": 16,
+      "gpu_ready": 1,
+      "median_ttft_ms": null,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 15,
+      "cancellations": 15
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 400.0,
+      "trials": 16,
+      "gpu_ready": 16,
+      "median_ttft_ms": null,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 16,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 800.0,
+      "trials": 16,
+      "gpu_ready": 16,
+      "median_ttft_ms": null,
+      "total_load_bytes": 7457472512,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 16,
+      "cancellations": 0
+    }
+  ],
+  "invalid_trials": 0
+}
+tearing down…

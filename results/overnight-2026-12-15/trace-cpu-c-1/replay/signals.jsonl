@@ -1,0 +1,8 @@
+{"seq": 0, "session_id": "codex:62f72714-b505-2ff8-c688-fcc148cd1aa4", "kind": "awaiting", "category": "lifecycle", "trace_time": 25961528.852, "sent_at": 1797301450.261697}
+{"seq": 1, "session_id": "codex:b497a25b-223d-1995-06cc-a40d76de455f", "kind": "agent_tool", "category": "lifecycle", "trace_time": 25961531.112, "sent_at": 1797301452.5267963}
+{"seq": 2, "session_id": "codex:b497a25b-223d-1995-06cc-a40d76de455f", "kind": "agent_tool", "category": "lifecycle", "trace_time": 25961546.891, "sent_at": 1797301468.3006763}
+{"seq": 3, "session_id": "codex:b497a25b-223d-1995-06cc-a40d76de455f", "kind": "agent_tool", "category": "lifecycle", "trace_time": 25961552.488, "sent_at": 1797301473.8976746}
+{"seq": 4, "session_id": "codex:b497a25b-223d-1995-06cc-a40d76de455f", "kind": "agent_tool", "category": "lifecycle", "trace_time": 25961559.379, "sent_at": 1797301480.8011718}
+{"seq": 5, "session_id": "codex:62f72714-b505-2ff8-c688-fcc148cd1aa4", "kind": "typing", "category": "activity", "trace_time": 25961571.059, "sent_at": 1797301492.4686904}
+{"seq": 6, "session_id": "codex:62f72714-b505-2ff8-c688-fcc148cd1aa4", "kind": "awaiting", "category": "lifecycle", "trace_time": 25961576.598, "sent_at": 1797301498.007696}
+{"seq": 7, "session_id": "codex:62f72714-b505-2ff8-c688-fcc148cd1aa4", "kind": "typing", "category": "activity", "trace_time": 25961576.598, "sent_at": 1797301498.0093355}

@@ -743,6 +743,18 @@ Set `LEAD_BENCH=1` on the isolated launcher. It tests demand at 0, 500,
 100 or 3,000 ms. Foreground submissions follow the deadline even while
 prefetch is running. The report records cache readiness at that deadline,
 foreground TTFT, cancellations, and total bytes transferred during the trial.
+Set `LEAD_REPEATS`, `LEAD_OFFSETS_MS`, and `LEAD_ABANDON_MS` to run a larger
+sweep with custom offsets in milliseconds. Quote offset lists as in
+`LEAD_OFFSETS_MS="0 250 500 1000"`. KV bytes moved before cancellation remain
+in the report. The `cancellations` count records completed cancel actions,
+which can race with a finished prefetch. The controller's feedback reason
+shows whether an in-flight warmup was actually aborted.
+For large SSD sweeps, use several fresh-engine batches with distinct `LEAD_SEED`
+values. The filesystem tier keeps unique KV files until teardown. Set
+`LEAD_MIN_DISK_FREE_MIB` to stop before the next trial when the filesystem
+reaches your free-space reserve. Raw and summary logs preserve completed trials.
+When rerunning an interrupted repetition, use `LEAD_FIRST_REPETITION` with the
+corresponding `LEAD_SEED` to keep its case order and synthetic prompts.
 
 ```bash
 MODE=yarn PREFETCH_SOURCE=ssd LEAD_BENCH=1 PREFETCH_PREFIX=36864 \
@@ -757,6 +769,13 @@ Run the same capped window twice with `TRACE_SIGNALS=0` and
 stream through the adapter. The output includes per-request prompt hashes,
 TTFT, requests sent over 50 ms behind the trace schedule, time-weighted
 GPU prefix-cache occupancy from KV events, and engine transfer counters.
+The controller log records timestamped cache actions and adapter outcomes.
+Match action IDs and compare the outcome timestamp with the follow-up
+request's `sent_at` to check whether prefetch completed before submission.
+Set `ENABLE_SSD=1` with `MODE=yarn` to include the filesystem tier in both arms.
+The launcher configures the controller for the active adapter's operations.
+The HTTP adapter can prefetch and cancel. The scheduler hook also supports
+GPU demotion with a complete backing replica and GPU-only eviction.
 
 ```bash
 for signals in 0 1; do

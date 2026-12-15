@@ -43,6 +43,12 @@ PREFETCH_PREFIX=${PREFETCH_PREFIX:-1024}
 PREFETCH_PAIRS=${PREFETCH_PAIRS:-0}  # positive → matched on-demand vs prefetched pairs
 LEAD_BENCH=${LEAD_BENCH:-0}            # 1 → short-lead and abandoned-signal trials
 LEAD_ABANDON_ONLY=${LEAD_ABANDON_ONLY:-0}
+LEAD_REPEATS=${LEAD_REPEATS:-2}
+LEAD_FIRST_REPETITION=${LEAD_FIRST_REPETITION:-0}
+LEAD_OFFSETS_MS=${LEAD_OFFSETS_MS:-0 500 1500 3000}
+LEAD_ABANDON_MS=${LEAD_ABANDON_MS:-100 3000}
+LEAD_SEED=${LEAD_SEED:-0}
+LEAD_MIN_DISK_FREE_MIB=${LEAD_MIN_DISK_FREE_MIB:-}
 PREFETCH_SOURCE=${PREFETCH_SOURCE:-}   # cpu or ssd, defaults to ssd in SSD mode
 PREFETCH_LEAD_MS=${PREFETCH_LEAD_MS:-}
 TRACE_STREAM=${TRACE_STREAM:-0}
@@ -52,7 +58,7 @@ ENGINE_HOOKS=${ENGINE_HOOKS:-0}     # opt-in scheduler-side GPU eviction
 ENGINE_HOOK_CHECK=${ENGINE_HOOK_CHECK:-0}
 if [[ "$ENGINE_HOOK_CHECK" == 1 ]]; then ENGINE_HOOKS=1; fi
 
-ENABLE_SSD=                         # empty → set by MODE (0/1)
+ENABLE_SSD=${ENABLE_SSD:-}          # empty → set by MODE (0/1)
 ENABLE_YARN=                        # empty → set by MODE (0/1)
 MAX_MODEL_LEN=${MAX_MODEL_LEN:-}    # empty → set by MODE
 # ── end config ───────────────────────────────────────────────────────────────
@@ -63,6 +69,10 @@ case "$MODE" in
   yarn)  : "${ENABLE_SSD:=0}"; : "${ENABLE_YARN:=1}"; : "${CAP:=130816}"; : "${MAX_MODEL_LEN:=131072}" ;;
   *) echo "MODE must be smoke|ssd|yarn (got $MODE)" >&2; exit 2 ;;
 esac
+if [[ "$ENABLE_SSD" != 0 && "$ENABLE_SSD" != 1 ]]; then
+  echo "ENABLE_SSD must be 0 or 1." >&2
+  exit 2
+fi
 
 PROFILE=legacy
 if [[ "$ENABLE_YARN" == 1 ]]; then PROFILE=yarn-128k; fi
@@ -84,8 +94,15 @@ if [[ "$PREFETCH_CHECK" == 1 || "$LEAD_BENCH" == 1 ]] || (( PREFETCH_PAIRS > 0 )
   # restoration, with vLLM handling natural eviction of the fill prompt.
   CHECK_GPU_KV_BYTES=$(((MAX_MODEL_LEN + 128) * 56 * 1024))
 fi
-if (( PREFETCH_PAIRS < 0 || (PREFETCH_PAIRS > 0 && PREFETCH_PREFIX + 272 > CAP) )); then
-  echo "The paired benchmark needs room for a 256-token suffix and 16 output tokens." >&2; exit 2
+if (( PREFETCH_PAIRS < 0 )); then
+  echo "PREFETCH_PAIRS must be nonnegative." >&2
+  exit 2
+fi
+if [[ "$LEAD_BENCH" == 1 ]] || (( PREFETCH_PAIRS > 0 )); then
+  if (( PREFETCH_PREFIX + 272 > CAP )); then
+    echo "The timed foreground request needs room for a 256-token suffix and 16 output tokens." >&2
+    exit 2
+  fi
 fi
 
 [[ -n "$VLLM_PYTHON" ]] || {
@@ -101,29 +118,30 @@ need curl; need "$PYTHON"; need "$VLLM_PYTHON"
 [[ -d adapter ]] || { echo "adapter/ missing" >&2; exit 1; }
 [[ -f benchmarks/run_replay.py ]] || { echo "benchmarks/run_replay.py missing" >&2; exit 1; }
 
+"$PYTHON" - "$CONTROLLER_PORT" "$VLLM_PORT" "$ADAPTER_PORT" <<'PY'
+from contextlib import ExitStack
+import socket
+import sys
+
+with ExitStack() as stack:
+    for port in map(int, sys.argv[1:]):
+        listener = stack.enter_context(socket.socket())
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(('127.0.0.1', port))
+        except OSError as exc:
+            raise SystemExit(f'Cannot use benchmark port {port}: {exc}') from None
+        listener.listen(1)
+PY
+
 SSD_CREATED=
-if [[ "$ENABLE_SSD" == 1 ]]; then
-  if [[ -z "$SSD_ROOT" ]]; then
-    mkdir -p results
-    SSD_ROOT=$(mktemp -d "$PWD/results/park-ssd-XXXXXX")
-    SSD_CREATED=1
-  else
-    mkdir -p "$SSD_ROOT"
-  fi
-fi
-
-mkdir -p "$OUT"
-exec > >(tee -a "$OUT/run.log") 2>&1
-if [[ "$ENABLE_SSD" == 1 ]] && command -v findmnt >/dev/null; then
-  findmnt -T "$SSD_ROOT" -o SOURCE,FSTYPE,TARGET >"$OUT/ssd-filesystem.txt" || true
-fi
-
 PIDS=()
 KV_SOCKET_DIR=
 cleanup() {
   local pid
-  trap - EXIT INT TERM
-  echo "tearing down…"
+  trap - EXIT
+  trap '' INT TERM PIPE
+  echo "tearing down…" || true
   for pid in "${PIDS[@]:-}"; do
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   done
@@ -138,7 +156,25 @@ cleanup() {
   fi
   if [[ -n "$SSD_CREATED" && -d "${SSD_ROOT:-}" ]]; then rm -rf "$SSD_ROOT"; fi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [[ "$ENABLE_SSD" == 1 ]]; then
+  if [[ -z "$SSD_ROOT" ]]; then
+    mkdir -p results
+    SSD_ROOT=$(mktemp -d "$PWD/results/park-ssd-XXXXXX")
+    SSD_CREATED=1
+  else
+    mkdir -p "$SSD_ROOT"
+  fi
+fi
+
+mkdir -p "$OUT"
+exec > >(trap '' INT TERM; exec tee -a "$OUT/run.log") 2>&1
+if [[ "$ENABLE_SSD" == 1 ]] && command -v findmnt >/dev/null; then
+  findmnt -T "$SSD_ROOT" -o SOURCE,FSTYPE,TARGET >"$OUT/ssd-filesystem.txt" || true
+fi
 
 start_bg() { # usage: start_bg log cmd…
   local log=$1; shift
@@ -156,6 +192,7 @@ wait_http() {
     if (( t >= timeout )); then echo "timeout waiting for $name ($url)" >&2; exit 1; fi
     sleep 1
   done
+  kill -0 "$pid" 2>/dev/null || { echo "$name exited; see logs in $OUT" >&2; exit 1; }
   echo "$name ready"
 }
 
@@ -195,9 +232,15 @@ if [[ "$ENGINE_HOOKS" == 1 ]]; then
     "${VLLM_CMD[@]}" --scheduler-cls adapter.vllm_scheduler.ParkScheduler --no-async-scheduling --block-size 64)
 fi
 
-start_bg "$OUT/controller.log" \
-  "$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT" \
-  --calibration-root "$CALIBRATION_ROOT" --profile "$PROFILE" --max-prefix-tokens "$CAP"
+CONTROLLER_CMD=("$PYTHON" -m park.receiver --run-id "$RUN_ID" --port "$CONTROLLER_PORT"
+  --calibration-root "$CALIBRATION_ROOT" --profile "$PROFILE" --max-prefix-tokens "$CAP")
+if [[ "$ENGINE_HOOKS" == 1 ]]; then
+  CONTROLLER_CMD+=(--adapter-mode vllm-scheduler)
+else
+  CONTROLLER_CMD+=(--adapter-mode vllm-http)
+fi
+if [[ "$TRACE_STREAM" == 1 || "$LEAD_BENCH" == 1 ]]; then CONTROLLER_CMD+=(--trace-actions); fi
+start_bg "$OUT/controller.log" "${CONTROLLER_CMD[@]}"
 wait_http "http://127.0.0.1:$CONTROLLER_PORT/status" controller 60 "${PIDS[-1]}"
 curl -fsS --max-time 5 "http://127.0.0.1:$CONTROLLER_PORT/status" >"$OUT/controller-startup.json"
 CALIBRATION_ID=$("$PYTHON" -c 'import sys,json; print(json.load(sys.stdin)["calibration_id"])' <"$OUT/controller-startup.json")
@@ -246,10 +289,17 @@ if [[ "$ENGINE_HOOK_CHECK" == 1 ]]; then
 fi
 
 if [[ "$LEAD_BENCH" == 1 ]]; then
+  read -r -a lead_offsets <<< "$LEAD_OFFSETS_MS"
+  read -r -a abandon_offsets <<< "$LEAD_ABANDON_MS"
   LEAD_CMD=("$VLLM_PYTHON" benchmarks/bench_prefetch_lead.py
     --controller "http://127.0.0.1:$CONTROLLER_PORT" --adapter "$ADAPTER_URL" \
     --vllm "http://127.0.0.1:$VLLM_PORT" --model "$MODEL" --source "$PREFETCH_SOURCE" \
-    --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/lead-benchmark")
+    --prefix-tokens "$PREFETCH_PREFIX" --fill-tokens "$((CAP - 1))" --out "$OUT/lead-benchmark" \
+    --repeats "$LEAD_REPEATS" --first-repetition "$LEAD_FIRST_REPETITION" --seed "$LEAD_SEED"
+    --leads-ms "${lead_offsets[@]}" --abandon-ms "${abandon_offsets[@]}")
+  if [[ "$PREFETCH_SOURCE" == ssd && -n "$LEAD_MIN_DISK_FREE_MIB" ]]; then
+    LEAD_CMD+=(--disk-dir "$SSD_ROOT" --min-disk-free-mib "$LEAD_MIN_DISK_FREE_MIB")
+  fi
   [[ "$LEAD_ABANDON_ONLY" == 1 ]] && LEAD_CMD+=(--abandon-only)
   "${LEAD_CMD[@]}"
   exit

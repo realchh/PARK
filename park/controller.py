@@ -32,7 +32,8 @@ class _Session:
 
 class Controller:
     def __init__(self, costs, config=None, clock=time.monotonic, *,
-                 controller_id=None, calibration_id='unconfigured', action_timeout_s=60.):
+                 controller_id=None, calibration_id='unconfigured', action_timeout_s=60.,
+                 supported_actions=None):
         controller_id = controller_id or uuid.uuid4().hex
         identifier(controller_id)
         identifier(calibration_id)
@@ -45,6 +46,7 @@ class Controller:
         self.calibration_id = calibration_id
         self._cost_cache = {}
         self.action_timeout_s = action_timeout_s
+        self._supported_actions = None if supported_actions is None else frozenset(supported_actions)
         self.snapshot = None
         self._sessions = {}
         self._sequences = {}
@@ -296,6 +298,8 @@ class Controller:
                    (c.session_id, c.context_version, c.cache_key) for a in self._pending.values())
 
     def _emit(self, c, kind, source, target, reason, actions, *, cancels=None):
+        if self._supported_actions is not None and (kind, source) not in self._supported_actions:
+            return None
         signature = (self.snapshot.revision, c.session_id, c.context_version, c.cache_key, kind)
         if signature in self._blocked:
             return None

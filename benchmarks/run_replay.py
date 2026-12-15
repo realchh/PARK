@@ -83,14 +83,15 @@ def observe_replay(run_replay, status_url, metrics_url, output):
         worker.join()
     if errors:
         raise errors[0]
-    final_stats = request_json(status_url)['stats']
+    final_status = request_json(status_url)
     end = counters(metrics_url)
     if len(samples) < 2:
         raise RuntimeError('Too few engine cache observations to integrate GPU occupancy.')
     byte_seconds = sum(v * (t2 - t) for (t, v), (t2, _) in zip(samples, samples[1:]))
     result['engine'] = {
         'metric_delta': {key: end[key] - initial_counters[key] for key in end},
-        'controller_stats_delta': {key: v - initial_stats.get(key, 0) for key, v in final_stats.items()},
+        'controller_stats_delta': {key: v - initial_stats.get(key, 0) for key, v in final_status['stats'].items()},
+        'pending_actions_at_end': final_status.get('pending_actions'),
         'mean_observed_gpu_cache_bytes': byte_seconds / (samples[-1][0] - samples[0][0]),
         'peak_observed_gpu_cache_bytes': max(v for _, v in samples),
         'occupancy_samples': len(samples),

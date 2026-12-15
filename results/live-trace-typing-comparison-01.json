@@ -1,0 +1,103 @@
+{
+  "traffic": {
+    "scheduled_control": 21,
+    "scheduled_signals": 21,
+    "same_request_identities": 21,
+    "both_successful": 21,
+    "identical_prompt_pairs": 21
+  },
+  "arms": {
+    "no_signals": {
+      "matched_mean_ttft_ms": 15546.09857142857,
+      "matched_median_ttft_ms": 9307.628,
+      "matched_p95_ttft_ms": 44681.133,
+      "requests": {
+        "sent": 21,
+        "errors": 0,
+        "sessions": 3,
+        "capped_requests": 21,
+        "capped_sessions": 3,
+        "prompt_tokens": 339009,
+        "cached_tokens": 288000,
+        "output_mismatch": 0,
+        "max_late_ms": 67839.42,
+        "wall_s": 242.483,
+        "ttft_samples": 21,
+        "ttft_p50_ms": 9307.628,
+        "ttft_p95_ms": 44681.133,
+        "schedule_late_over_50ms": 16
+      },
+      "signals": {
+        "sent": 0
+      },
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 339009,
+          "host_cached_tokens": 264832,
+          "disk_cached_tokens": 0,
+          "device_cached_tokens": 23168,
+          "load_bytes": 15186526208,
+          "store_bytes": 2873622528,
+          "disk_read_bytes": 0,
+          "disk_write_bytes": 0
+        },
+        "controller_stats_delta": {
+          "issued_retain": 1,
+          "result_rejected": 1,
+          "result_retain_rejected": 1
+        },
+        "mean_observed_gpu_cache_bytes": 1366660219.6905239,
+        "peak_observed_gpu_cache_bytes": 1603796992,
+        "occupancy_samples": 968
+      }
+    },
+    "park_signals": {
+      "matched_mean_ttft_ms": 15264.086238095239,
+      "matched_median_ttft_ms": 9122.046,
+      "matched_p95_ttft_ms": 45435.607,
+      "requests": {
+        "sent": 21,
+        "errors": 0,
+        "sessions": 3,
+        "capped_requests": 21,
+        "capped_sessions": 3,
+        "prompt_tokens": 339009,
+        "cached_tokens": 288000,
+        "output_mismatch": 0,
+        "max_late_ms": 66804.76,
+        "wall_s": 240.138,
+        "ttft_samples": 21,
+        "ttft_p50_ms": 9122.046,
+        "ttft_p95_ms": 45435.607,
+        "schedule_late_over_50ms": 16
+      },
+      "signals": {
+        "sent": 30,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 6.982,
+        "wall_s": 174.777
+      },
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 339009,
+          "host_cached_tokens": 260608,
+          "disk_cached_tokens": 0,
+          "device_cached_tokens": 27392,
+          "load_bytes": 14944305152,
+          "store_bytes": 2873622528,
+          "disk_read_bytes": 0,
+          "disk_write_bytes": 0
+        },
+        "controller_stats_delta": {
+          "issued_retain": 1,
+          "result_rejected": 1,
+          "result_retain_rejected": 1
+        },
+        "mean_observed_gpu_cache_bytes": 1364573944.157527,
+        "peak_observed_gpu_cache_bytes": 1603796992,
+        "occupancy_samples": 959
+      }
+    }
+  }
+}

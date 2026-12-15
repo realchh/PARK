@@ -1,0 +1,62 @@
+{
+  "settings": {
+    "events": "data/events/events_q0.5_best_shrink1.csv.zip",
+    "signals_url": "http://127.0.0.1:18765/events",
+    "vllm_url": "http://127.0.0.1:18310/v1/completions",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "start": 16077600.0,
+    "hours": 0.05,
+    "speed": 1.0,
+    "sessions": null,
+    "seed": 0,
+    "cap": 16384,
+    "keep_long": true,
+    "delay_ms": 0.0,
+    "stream": true,
+    "no_signals": true,
+    "status_url": "http://127.0.0.1:18765/status",
+    "metrics_url": "http://127.0.0.1:18300/metrics",
+    "out": "results/live-trace-typing-no-signals-01/replay",
+    "dry_run": false
+  },
+  "dropped_sessions": 0,
+  "signals": {
+    "sent": 0
+  },
+  "requests": {
+    "sent": 21,
+    "errors": 0,
+    "sessions": 3,
+    "capped_requests": 21,
+    "capped_sessions": 3,
+    "prompt_tokens": 339009,
+    "cached_tokens": 288000,
+    "output_mismatch": 0,
+    "max_late_ms": 67839.42,
+    "wall_s": 242.483,
+    "ttft_samples": 21,
+    "ttft_p50_ms": 9307.628,
+    "ttft_p95_ms": 44681.133,
+    "schedule_late_over_50ms": 16
+  },
+  "engine": {
+    "metric_delta": {
+      "prompt_tokens": 339009,
+      "host_cached_tokens": 264832,
+      "disk_cached_tokens": 0,
+      "device_cached_tokens": 23168,
+      "load_bytes": 15186526208,
+      "store_bytes": 2873622528,
+      "disk_read_bytes": 0,
+      "disk_write_bytes": 0
+    },
+    "controller_stats_delta": {
+      "issued_retain": 1,
+      "result_rejected": 1,
+      "result_retain_rejected": 1
+    },
+    "mean_observed_gpu_cache_bytes": 1366660219.6905239,
+    "peak_observed_gpu_cache_bytes": 1603796992,
+    "occupancy_samples": 968
+  }
+}

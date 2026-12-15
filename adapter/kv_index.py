@@ -91,13 +91,13 @@ class KvEventIndex:
                     if not placements:
                         del self._blocks[block_hash]
                         removed.add(block_hash)
-        # A removal and its reannouncement may share a batch. Decide liveness
-        # after applying both, using only sessions affected by final removals.
+        # Check the session tip after the batch so reannouncements and replicas
+        # on other tiers count. A shared ancestor does not keep an evicted extent alive.
         affected = {sid for key in removed if key not in self._blocks
                     for sid in self._sessions_by_hash.get(key, ())}
         for sid in affected:
             state = self._sessions[sid]
-            if not any(key in self._blocks for key in state.block_hashes):
+            if state.block_hashes[-1] not in self._blocks:
                 del self._sessions[sid]
                 self._unlink_session(sid, state.block_hashes)
                 prune.update(state.block_hashes)

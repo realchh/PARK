@@ -110,18 +110,45 @@ class KvIndexTests(unittest.TestCase):
         self.assertEqual(index._prefix_children, {})
         self.assertEqual(index._sessions_by_hash, {})
 
-    def test_pruning_keeps_ancestors_of_resident_blocks_and_tracked_sessions(self):
+    def test_shared_root_does_not_keep_evicted_session_tails(self):
+        index = KvEventIndex()
+        index.apply_batch([stored('root-owner', ['root'])])
+        for i in range(1000):
+            tail = f'tail-{i}'
+            index.apply_batch([stored(f'session-{i}', [tail], parent='root')])
+            self.assertIsNone(index.exclusive_hashes('root-owner'))
+            index.apply_batch([removed([tail])])
+        self.assertEqual(index.known_sessions(), ['root-owner'])
+        self.assertEqual(index.exclusive_hashes('root-owner'), ['root'])
+        self.assertEqual(index._prefixes, {'root': (None, 16)})
+        self.assertEqual(index._prefix_children, {})
+
+    def test_tip_removal_preserves_backing_replica_and_same_batch_reannouncement(self):
+        index = KvEventIndex()
+        index.apply_batch([stored('sess', ['a', 'b']), stored('sess', ['a', 'b'], medium=MEDIUM_CPU)])
+        index.apply_batch([removed(['b'], medium=MEDIUM_CPU), stored(None, ['b'], medium=MEDIUM_CPU, parent='a')])
+        self.assertEqual(index.session_entry('sess').tiers, {'gpu', 'cpu'})
+        index.apply_batch([removed(['b'])])
+        self.assertEqual(index.session_entry('sess').tiers, {'cpu'})
+        index.apply_batch([removed(['b'], medium=MEDIUM_CPU)])
+        self.assertEqual(index.known_sessions(), [])
+        self.assertNotIn('b', index._prefixes)
+
+    def test_pruning_keeps_ancestors_of_resident_descendants(self):
         index = KvEventIndex()
         index.apply_batch([stored(None, ['a', 'b'])])
         index.apply_batch([removed(['a'])])
         self.assertIn('a', index._prefixes)
         index.apply_batch([stored('sess', ['c'], parent='b'), stored(None, ['a'])])
         self.assertEqual(index.session_entry('sess').tokens, 48)
+        index.apply_batch([stored(None, ['d'], parent='c')])
         index.apply_batch([removed(['c'])])
+        self.assertEqual(index.known_sessions(), [])
         self.assertIn('c', index._prefixes)
-        index.drop_session('sess')
-        self.assertNotIn('c', index._prefixes)
+        index.apply_batch([stored(None, ['c'], parent='b'), stored('descendant', ['e'], parent='d')])
+        self.assertEqual(index.session_entry('descendant').tokens, 80)
         index.apply_batch([SimpleNamespace(__struct_tag__='AllBlocksCleared')])
+        self.assertEqual(index.known_sessions(), [])
         self.assertEqual(index._prefixes, {})
 
     def test_reparenting_can_prune_an_unused_alias(self):

@@ -1,0 +1,229 @@
+{
+  "requests_per_arm": 4,
+  "all_successful": 4,
+  "identical_prompt_requests": 4,
+  "arms": {
+    "no_typing": {
+      "matched_p50_ttft_ms": 1786.0324999999998,
+      "matched_p95_ttft_ms": 2795.7021,
+      "matched_p95_scheduled_to_first_token_ms": 2840.6693,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 65176,
+          "host_cached_tokens": 0,
+          "disk_cached_tokens": 15168,
+          "device_cached_tokens": 17408,
+          "load_bytes": 869793792,
+          "store_bytes": 1871708160,
+          "disk_read_bytes": 869793792,
+          "disk_write_bytes": 1871708160
+        },
+        "controller_stats_delta": {},
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 830594437.4136503,
+        "observed_gpu_cache_byte_seconds": 23423515410.813232,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 113
+      },
+      "requests": {
+        "sent": 4,
+        "errors": 0,
+        "sessions": 2,
+        "capped_requests": 4,
+        "capped_sessions": 2,
+        "prompt_tokens": 65176,
+        "cached_tokens": 32576,
+        "output_mismatch": 0,
+        "max_late_ms": 2644.382,
+        "wall_s": 27.205,
+        "ttft_samples": 4,
+        "ttft_p50_ms": 1786.032,
+        "ttft_p95_ms": 2795.702,
+        "schedule_late_over_50ms": 1
+      },
+      "sent_signals": {
+        "sent": 3,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 5.292,
+        "wall_s": 13.174
+      },
+      "typing_eligibility": {},
+      "typing_outcomes": []
+    },
+    "original": {
+      "matched_p50_ttft_ms": 1412.166,
+      "matched_p95_ttft_ms": 2790.65325,
+      "matched_p95_scheduled_to_first_token_ms": 2811.40435,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 81497,
+          "host_cached_tokens": 0,
+          "disk_cached_tokens": 15232,
+          "device_cached_tokens": 33664,
+          "load_bytes": 873463808,
+          "store_bytes": 1934098432,
+          "disk_read_bytes": 873463808,
+          "disk_write_bytes": 1871708160
+        },
+        "controller_stats_delta": {
+          "issued_prefetch": 1,
+          "result_completed": 1,
+          "result_prefetch_completed": 1
+        },
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 834030545.1740553,
+        "observed_gpu_cache_byte_seconds": 22678599023.235107,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 109
+      },
+      "requests": {
+        "sent": 4,
+        "errors": 0,
+        "sessions": 2,
+        "capped_requests": 4,
+        "capped_sessions": 2,
+        "prompt_tokens": 65176,
+        "cached_tokens": 32576,
+        "output_mismatch": 0,
+        "max_late_ms": 2442.126,
+        "wall_s": 26.296,
+        "ttft_samples": 4,
+        "ttft_p50_ms": 1412.166,
+        "ttft_p95_ms": 2790.653,
+        "schedule_late_over_50ms": 1
+      },
+      "sent_signals": {
+        "sent": 4,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 5.32,
+        "wall_s": 20.993
+      },
+      "typing_eligibility": {
+        "off_gpu_replica": 1
+      },
+      "typing_outcomes": [
+        {
+          "seq": 3,
+          "session_id": "codex:4c388ded-e755-b6b5-1040-6c35e5551c0b",
+          "synthetic": false,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "1edbdc5e3bb24e559fa624cc6eeb9ead:1",
+              "source": "ssd",
+              "completed_before_deadline": true,
+              "feedback": [
+                "accepted",
+                "completed"
+              ],
+              "cancellation_feedback": []
+            }
+          ],
+          "next_request_round": 138,
+          "completed_before_follow_up": true
+        }
+      ]
+    },
+    "interrupted": {
+      "matched_p50_ttft_ms": 1439.186,
+      "matched_p95_ttft_ms": 2846.9730999999997,
+      "matched_p95_scheduled_to_first_token_ms": 2867.8595,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 81497,
+          "host_cached_tokens": 15232,
+          "disk_cached_tokens": 0,
+          "device_cached_tokens": 33664,
+          "load_bytes": 873463808,
+          "store_bytes": 1934098432,
+          "disk_read_bytes": 873463808,
+          "disk_write_bytes": 1871708160
+        },
+        "controller_stats_delta": {
+          "issued_prefetch": 2,
+          "issued_cancel": 1,
+          "result_completed": 2,
+          "result_cancel_completed": 1,
+          "result_prefetch_completed": 1
+        },
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 831741685.549582,
+        "observed_gpu_cache_byte_seconds": 22606489769.38379,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 109
+      },
+      "requests": {
+        "sent": 4,
+        "errors": 0,
+        "sessions": 2,
+        "capped_requests": 4,
+        "capped_sessions": 2,
+        "prompt_tokens": 65176,
+        "cached_tokens": 32576,
+        "output_mismatch": 0,
+        "max_late_ms": 2633.789,
+        "wall_s": 26.338,
+        "ttft_samples": 4,
+        "ttft_p50_ms": 1439.186,
+        "ttft_p95_ms": 2846.973,
+        "schedule_late_over_50ms": 1
+      },
+      "sent_signals": {
+        "sent": 6,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 5.257,
+        "wall_s": 20.992
+      },
+      "typing_eligibility": {
+        "off_gpu_replica": 2
+      },
+      "typing_outcomes": [
+        {
+          "seq": 3,
+          "session_id": "codex:4c388ded-e755-b6b5-1040-6c35e5551c0b",
+          "synthetic": true,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "5f6a1fdab3874b7581603cb76cfa8d97:1",
+              "source": "ssd",
+              "completed_before_deadline": false,
+              "feedback": [
+                "accepted"
+              ],
+              "cancellation_feedback": [
+                "accepted",
+                "completed"
+              ]
+            }
+          ],
+          "next_request_round": 138,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 5,
+          "session_id": "codex:4c388ded-e755-b6b5-1040-6c35e5551c0b",
+          "synthetic": false,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "5f6a1fdab3874b7581603cb76cfa8d97:3",
+              "source": "ssd",
+              "completed_before_deadline": true,
+              "feedback": [
+                "accepted",
+                "completed"
+              ],
+              "cancellation_feedback": []
+            }
+          ],
+          "next_request_round": 138,
+          "completed_before_follow_up": true
+        }
+      ]
+    }
+  }
+}

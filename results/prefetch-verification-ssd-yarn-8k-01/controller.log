@@ -1,0 +1,1 @@
+{"url": "http://127.0.0.1:18765/events", "run_id": "prefetch-verification-ssd-yarn-8k-01", "calibration_id": "yarn-128k:42ffdbf405f2921e", "calibration_profile": "yarn-128k", "max_calibrated_tokens": 130816, "mode": "signals accepted; engine feedback/execution must be provided by adapter"}

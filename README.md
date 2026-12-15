@@ -87,10 +87,33 @@ request latency, but they received different warning windows: approximately
 **1.76 s** for CPU and **18.35 s** for disk. Median ready-cache GPU holding was
 **0.827 s** and **9.234 s**, respectively.
 
-These experiments characterize readiness versus warning time and occupancy.
-A same-absolute-warning comparison and dataset-driven signal replay remain useful
-next evaluations. Identical prefetched request latency does not imply identical
-CPU/SSD transfer speed, and isolated readiness does not establish behavior under load.
+These experiments characterize readiness versus warning time and occupancy. The
+live results below add absolute lead times and include the serving stack's
+controller, adapter, and scheduler overhead.
+
+### Live prefetch results for the report
+
+The RTX A6000 sweeps validated 660 CPU and SSD trials. At 36K, all tested CPU
+prefixes were ready with 600 ms of lead and median TTFT fell from 470 to 163 ms.
+All tested SSD prefixes were ready with 2.5 s of lead and median TTFT fell from
+2,019 to 179 ms. In a matched trace window, confirmed CPU and SSD prefetches
+reduced the follow-up request's TTFT from 280 to 139 ms and 883 to 157 ms,
+respectively. Those two requests provide end-to-end examples from a selected
+window. [Overnight benchmark report](results/overnight-2026-12-15/report.md)
+
+The follow-up withdrawal pilot matched 31 requests across three live arms
+with the same lifecycle signals. In the quiet window the SSD-backed
+follow-up took 896 ms with typing off, 156 ms with original hints, and
+159 ms with withdrawals. In the saturated window p95 TTFT was 75.9, 81.7,
+and 95.5 seconds across those same arms. Use this as a contention case study
+with the cache budget and sample count in the caption. [Live withdrawal replay report](results/live-withdrawals-01/report.md)
+
+For the report, use the [lead-time and readiness figure](figures/live-prefetch-lead.png)
+to explain when each tier can hide restoration. Use the
+[withdrawal transfer figure](figures/live-prefetch-withdrawal.png) to explain
+why cancellation can still consume bandwidth. Keep simulator recovery delay,
+live TTFT, and synthetic withdrawal rates separately labeled. The trace's
+exported typing hints all have a later request. [Report figure guide](docs/benchmarking.md#figures-and-insights-for-the-report)
 
 ### Calibration boundaries
 

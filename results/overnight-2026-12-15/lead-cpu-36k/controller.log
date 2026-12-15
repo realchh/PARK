@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/nwibawa/CS854/PARK/park/receiver.py", line 180, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/nwibawa/CS854/PARK/park/receiver.py", line 166, in main
+    with ControllerServer(('127.0.0.1', a.port), router) as server:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/nwibawa/CS854/PARK/park/receiver.py", line 96, in __init__
+    super().__init__(address, Handler)
+  File "/usr/lib/python3.12/socketserver.py", line 457, in __init__
+    self.server_bind()
+  File "/usr/lib/python3.12/http/server.py", line 136, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/usr/lib/python3.12/socketserver.py", line 473, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 98] Address already in use

@@ -1,0 +1,84 @@
+{
+  "controller": {
+    "calibration_id": "yarn-128k:42ffdbf405f2921e",
+    "calibration_profile": "yarn-128k",
+    "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "max_calibrated_tokens": 130816,
+    "engine_snapshot_revision": 1,
+    "pending_actions": 0,
+    "stats": {}
+  },
+  "session_id": "park-verify-a9dbbe44b4b94035a90d4253a6d8970e",
+  "prefix_tokens": 8192,
+  "source": "ssd",
+  "primed": {
+    "session_id": "park-verify-a9dbbe44b4b94035a90d4253a6d8970e",
+    "context_version": 0,
+    "cache_key": "7519464535888094713",
+    "tokens": 8192,
+    "size_bytes": 469762048,
+    "tiers": [
+      "cpu",
+      "gpu",
+      "ssd"
+    ],
+    "evictable": true,
+    "last_used_at": 3265392.636738006
+  },
+  "before_prefetch": {
+    "session_id": "park-verify-a9dbbe44b4b94035a90d4253a6d8970e",
+    "context_version": 0,
+    "cache_key": "7519464535888094713",
+    "tokens": 8192,
+    "size_bytes": 469762048,
+    "tiers": [
+      "ssd"
+    ],
+    "evictable": true,
+    "last_used_at": 3265392.636738006
+  },
+  "metrics_before": {
+    "prompt_tokens": 18559,
+    "host_cached_tokens": 0,
+    "disk_cached_tokens": 0,
+    "device_cached_tokens": 0,
+    "load_bytes": 0,
+    "disk_read_bytes": 0
+  },
+  "completion_ms": 611.2924790941179,
+  "controller_stats_after": {
+    "issued_prefetch": 1,
+    "result_completed": 1,
+    "result_prefetch_completed": 1
+  },
+  "after_prefetch": {
+    "session_id": "park-verify-a9dbbe44b4b94035a90d4253a6d8970e",
+    "context_version": 0,
+    "cache_key": "7519464535888094713",
+    "tokens": 8192,
+    "size_bytes": 469762048,
+    "tiers": [
+      "gpu",
+      "ssd"
+    ],
+    "evictable": true,
+    "last_used_at": 3265395.421100024
+  },
+  "metrics_after": {
+    "prompt_tokens": 26752,
+    "host_cached_tokens": 0,
+    "disk_cached_tokens": 8128,
+    "device_cached_tokens": 64,
+    "load_bytes": 466092032,
+    "disk_read_bytes": 466092032
+  },
+  "metric_delta": {
+    "prompt_tokens": 8193,
+    "host_cached_tokens": 0,
+    "disk_cached_tokens": 8128,
+    "device_cached_tokens": 64,
+    "load_bytes": 466092032,
+    "disk_read_bytes": 466092032
+  },
+  "status": "verified"
+}

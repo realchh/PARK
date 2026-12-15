@@ -8,6 +8,7 @@ from typing import Callable
 
 from .contract import Action, ActionResult, CacheEntry
 from .engine import EngineProxy, ForwardResult, build_cpu_retain_hints
+from .eviction import EvictionMailbox
 from .kv_index import KvEventIndex
 
 
@@ -18,6 +19,7 @@ class PendingAction:
     warm: Future[ForwardResult] | None = None
     request_id: str | None = None
     abort: Future[bool] | None = None
+    eviction_job: str | None = None
 
 
 class ActionExecutor:
@@ -28,11 +30,13 @@ class ActionExecutor:
         *,
         clock: Callable[[], float] = time.monotonic,
         prefetch_timeout_s: float = 120.0,
+        eviction: EvictionMailbox | None = None,
     ):
         self.index = index
         self.engine = engine
         self.clock = clock
         self.prefetch_timeout_s = prefetch_timeout_s
+        self.eviction = eviction
         self.context_versions: dict[str, int] = {}
         self.pending: dict[str, PendingAction] = {}
         self.seen_action_ids: set[str] = set()
@@ -69,9 +73,18 @@ class ActionExecutor:
             return ActionResult(action.action_id, 'rejected', 'source_not_present')
 
         if action.kind in ('demote', 'release'):
-            # The HTTP engine has no per-prefix eviction. A cache-wide reset would
-            # also evict other sessions and invalidate the replay.
-            return ActionResult(action.action_id, 'rejected', 'per_prefix_eviction_unavailable')
+            if self.eviction is None or action.source != 'gpu':
+                return ActionResult(action.action_id, 'rejected', 'per_prefix_eviction_unavailable')
+            if action.kind == 'demote' and action.target not in entry.tiers:
+                return ActionResult(action.action_id, 'rejected', 'no_complete_backing_replica')
+            if action.session_id in self.engine.inflight_sessions:
+                return ActionResult(action.action_id, 'rejected', 'prefix_in_use')
+            hashes = self.index.exclusive_hashes(action.session_id)
+            if not hashes:
+                return ActionResult(action.action_id, 'rejected', 'shared_prefix')
+            job = self.eviction.submit(hashes)
+            self.pending[action.action_id] = PendingAction(action, self.clock(), eviction_job=job)
+            return ActionResult(action.action_id, 'accepted', 'gpu_eviction_queued')
         if action.kind == 'prefetch':
             if action.target != 'gpu':
                 return ActionResult(action.action_id, 'rejected', 'prefetch_target_must_be_gpu')
@@ -112,6 +125,11 @@ class ActionExecutor:
         target = self.pending.get(target_id)
         if target is not None and target.action.kind == 'cancel':
             return ActionResult(action.action_id, 'rejected', 'invalid_cancel_target')
+        if target is not None and target.eviction_job is not None:
+            if not self.eviction.withdraw(target.eviction_job):
+                return ActionResult(action.action_id, 'rejected', 'eviction_already_claimed')
+            # Keep the original pending until the cancellation acknowledgement.
+            target.eviction_job = None
         cancellation = PendingAction(action, self.clock())
         if target is not None and target.warm is not None:
             if not target.warm.cancel() and not target.warm.done():
@@ -171,6 +189,29 @@ class ActionExecutor:
             return ActionResult(action.action_id, 'rejected', 'prefetch_gpu_event_timeout')
         return None
 
+    def _eviction_result(self, item: PendingAction) -> ActionResult | None:
+        result = self.eviction.result(item.eviction_job)
+        action = item.action
+        expired = self.clock() - item.accepted_at >= self.prefetch_timeout_s
+        if result is None:
+            if expired and self.eviction.withdraw(item.eviction_job):
+                return ActionResult(action.action_id, 'rejected', 'eviction_queue_timeout')
+            # A claimed command can still mutate GPU state. Wait for its result.
+            return None
+        if result['reason'] not in ('evicted_gpu_prefix', 'gpu_prefix_absent'):
+            self.eviction.forget(item.eviction_job)
+            return ActionResult(action.action_id, 'rejected', result['reason'])
+        entry = self.index.session_entry(action.session_id)
+        if self._entry_matches(action, entry) and 'gpu' in entry.tiers:
+            if not expired:
+                return None
+            self.eviction.forget(item.eviction_job)
+            return ActionResult(action.action_id, 'rejected', 'eviction_event_timeout')
+        self.eviction.forget(item.eviction_job)
+        if action.kind == 'demote' and (not self._entry_matches(action, entry) or action.target not in entry.tiers):
+            return ActionResult(action.action_id, 'rejected', 'backing_replica_changed')
+        return ActionResult(action.action_id, 'completed', result['reason'])
+
     def progress(self) -> list[ActionResult]:
         """Reconcile cancellations before evaluating their original actions."""
         finished = []
@@ -190,7 +231,7 @@ class ActionExecutor:
         for action_id, item in list(self.pending.items()):
             if item.action.kind == 'cancel' or action_id in cancelling:
                 continue
-            result = self._warm_result(item)
+            result = self._eviction_result(item) if item.eviction_job is not None else self._warm_result(item)
             if result is not None:
                 del self.pending[action_id]
                 finished.append(result)

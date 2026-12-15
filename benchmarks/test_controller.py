@@ -56,6 +56,20 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.snapshot.caches[0].tiers, {'cpu', 'gpu'})
         self.assertEqual(self.controller.pending_actions, ())
 
+    def test_adapter_capabilities_skip_unsupported_actions_across_snapshots(self):
+        self.controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock,
+                                     supported_actions={('prefetch', 'ssd'), ('cancel', None)})
+        caches = (cache('closed', 'ssd'), cache('idle', 'gpu'), cache('a', 'ssd'))
+        self.assertEqual(self.controller.observe(EngineSnapshot(1, 100, 100, 100, caches)), [])
+        self.assertEqual(self.controller.handle(self.event('closed', sid='closed')), [])
+        self.clock.advance(9)
+        self.assertEqual(self.controller.observe(EngineSnapshot(2, 100, 100, 100, caches)), [])
+        prefetch, = self.controller.handle(self.event('typing'))
+        self.assertEqual((prefetch.kind, prefetch.source), ('prefetch', 'ssd'))
+        cancel, = self.controller.handle(self.event('away', sequence=2))
+        self.assertEqual(cancel.cancels_action_id, prefetch.action_id)
+        self.assertEqual(set(self.controller.stats), {'issued_prefetch', 'issued_cancel'})
+
     def test_first_signal_can_predate_initial_snapshot_observation(self):
         self.clock.advance(100)
         self.controller.observe(EngineSnapshot(0, 100, 100, 0, (cache(),)))
@@ -271,6 +285,28 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(cancel.kind, 'cancel')
         self.assertEqual(self.controller.available_bytes('gpu'), 0)
         self.assertIn(transfer, self.controller.pending_actions)
+
+    def test_release_timeout_requests_cancellation_without_refunding_gpu(self):
+        self.controller.observe(EngineSnapshot(0, 0, 0, 0, (cache(tier='gpu'),)))
+        release, = self.controller.pressure('gpu', 100)
+        self.assertEqual(release.kind, 'release')
+        self.clock.advance(9)
+        self.assertEqual(self.controller.tick(), [])
+        self.assertEqual(self.controller.next_deadline(), 10)
+        self.clock.advance(2)
+        cancel, = self.controller.tick()
+        self.assertEqual((cancel.kind, cancel.reason, cancel.cancels_action_id),
+                         ('cancel', 'action_timeout', release.action_id))
+        self.assertEqual(self.controller.available_bytes('gpu'), 0)
+        self.assertIn(release, self.controller.pending_actions)
+
+    def test_scheduler_demotion_uses_an_existing_ssd_replica(self):
+        controller = Controller(Costs(), HeuristicConfig(holding_price=0), self.clock,
+                                gpu_demotion_requires_backing=True)
+        entry = replace(cache(tier='gpu'), tiers=frozenset({'gpu', 'ssd'}))
+        controller.observe(EngineSnapshot(0, 0, 100, 0, (entry,)))
+        demote, = controller.pressure('gpu', 100)
+        self.assertEqual((demote.kind, demote.source, demote.target), ('demote', 'gpu', 'ssd'))
 
     def test_idle_timer_emits_retain_and_explicit_release_fallback(self):
         self.controller.observe(EngineSnapshot(0, 0, 0, 0, (cache(tier='gpu'),)))

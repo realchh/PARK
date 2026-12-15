@@ -32,7 +32,8 @@ class _Session:
 
 class Controller:
     def __init__(self, costs, config=None, clock=time.monotonic, *,
-                 controller_id=None, calibration_id='unconfigured', action_timeout_s=60.):
+                 controller_id=None, calibration_id='unconfigured', action_timeout_s=60.,
+                 supported_actions=None, gpu_demotion_requires_backing=False):
         controller_id = controller_id or uuid.uuid4().hex
         identifier(controller_id)
         identifier(calibration_id)
@@ -45,6 +46,8 @@ class Controller:
         self.calibration_id = calibration_id
         self._cost_cache = {}
         self.action_timeout_s = action_timeout_s
+        self._supported_actions = None if supported_actions is None else frozenset(supported_actions)
+        self._gpu_demotion_requires_backing = gpu_demotion_requires_backing
         self.snapshot = None
         self._sessions = {}
         self._sequences = {}
@@ -87,7 +90,7 @@ class Controller:
     def next_deadline(self):
         deadlines = [s.next_check for s in self._sessions.values() if s.next_check is not None]
         deadlines += [a.issued_at + self.action_timeout_s for a in self._pending.values()
-                      if a.kind in ('prefetch', 'demote') and a.action_id not in self._cancelling]
+                      if a.kind in ('prefetch', 'demote', 'release') and a.action_id not in self._cancelling]
         return min((t for t in deadlines if t > self._now), default=None)
 
     def _install(self, snapshot):
@@ -296,6 +299,8 @@ class Controller:
                    (c.session_id, c.context_version, c.cache_key) for a in self._pending.values())
 
     def _emit(self, c, kind, source, target, reason, actions, *, cancels=None):
+        if self._supported_actions is not None and (kind, source) not in self._supported_actions:
+            return None
         signature = (self.snapshot.revision, c.session_id, c.context_version, c.cache_key, kind)
         if signature in self._blocked:
             return None
@@ -329,7 +334,7 @@ class Controller:
         if s.closed or c.context_version < s.context_version:
             return self._emit(c, 'release', None, None, 'closed_or_obsolete_context', actions)
         for target in ('cpu', 'ssd'):
-            if self._can_demote_to(c, target):
+            if target in c.tiers or (not self._gpu_demotion_requires_backing and self._can_demote_to(c, target)):
                 return self._emit(c, 'demote', 'gpu', target, reason, actions)
         return self._emit(c, 'release', 'gpu', None, reason + '_no_backing_capacity', actions)
 
@@ -389,7 +394,7 @@ class Controller:
         if self.snapshot is None:
             return actions
         for a in list(self._pending.values()):
-            if a.kind in ('prefetch', 'demote'):
+            if a.kind in ('prefetch', 'demote', 'release'):
                 if self._entry(a) is None:
                     self._cancel(a, 'prefix_replaced', actions)
                 elif self._now >= a.issued_at + self.action_timeout_s:

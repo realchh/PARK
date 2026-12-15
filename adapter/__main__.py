@@ -14,12 +14,14 @@ from __future__ import annotations
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 import sys
 import threading
 
 from .actions import ActionExecutor
 from .controller_client import ControllerClient
 from .engine import EngineProxy
+from .eviction import EvictionMailbox
 from .kv_index import KvEventIndex
 from .kv_subscriber import KvEventSubscriber
 from .loop import ControlLoop
@@ -40,6 +42,7 @@ def parse_args(argv=None):
     p.add_argument('--calibration-id', required=True)
     p.add_argument('--model', default=None)
     p.add_argument('--max-model-len', type=int)
+    p.add_argument('--eviction-mailbox', type=Path, help='Private directory shared with the PARK scheduler.')
     p.add_argument('--stream-id', default='engine:run-1')
     p.add_argument('--enable-kv-hints', action='store_true',
                    help='Allow retain/release via KV hints (needs Route B / engine support)')
@@ -72,7 +75,8 @@ def main(argv=None):
         ssd_capacity_bytes=args.ssd_bytes,
         calibration_id=args.calibration_id,
     )
-    executor = ActionExecutor(index, engine)
+    eviction = EvictionMailbox(args.eviction_mailbox) if args.eviction_mailbox else None
+    executor = ActionExecutor(index, engine, eviction=eviction)
     loop = ControlLoop(client, engine, index, snapshots, executor, stream_id=args.stream_id)
 
     subscriber = KvEventSubscriber(
@@ -129,11 +133,35 @@ def main(argv=None):
             raw = self.rfile.read(length)
             try:
                 body = json.loads(raw)
+                if body.get('stream') is True:
+                    self._stream_completion(body)
+                    return
                 reply = loop.handle_completion(body)
             except Exception as exc:
                 self._reply(500, {'error': str(exc)})
                 return
             self._reply(200, reply)
+
+        def _stream_completion(self, body):
+            started = False
+            try:
+                with loop.stream_completion(body) as frames:
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/event-stream')
+                    self.send_header('Connection', 'close')
+                    started = True
+                    self.end_headers()
+                    for frame in frames:
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+            except Exception as exc:
+                if not started:
+                    raise
+                # After response headers have been sent, the client detects
+                # the truncated stream via the missing [DONE] frame.
+                print(json.dumps({'stream_error': str(exc)}), file=sys.stderr, flush=True)
+            finally:
+                self.close_connection = True
 
         def log_message(self, format, *args):
             pass

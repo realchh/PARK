@@ -690,6 +690,181 @@ cover the host hits. A few blocks can remain on the device after the fill
 request, so the report records those separately. The prompt-token delta
 must also match the one verification warmup.
 
+### Paired live CPU restore benchmark
+
+Set `PREFETCH_PAIRS` to run alternating on-demand and typing-prefetched trials
+on the same engine. Each arm starts with a fresh synthetic prefix and a CPU
+replica. The foreground request has a 256-token suffix, generates 16 tokens,
+and is scheduled 1.5 seconds after the trial starts. Both arms stream directly
+from the same vLLM endpoint. PARK drives the prefetch through the adapter, and
+the timing measures foreground serving without the adapter's HTTP overhead.
+
+```bash
+MODE=yarn PREFETCH_PAIRS=8 PREFETCH_PREFIX=8192 CAP=10240 MAX_MODEL_LEN=10240 \
+  CPU_BYTES=2147483648 OUT=results/live-prefetch-ab-yarn-8k-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+For the longer case, use `PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960`
+and `CPU_BYTES=6442450944`. The first pair warms both paths. The runner
+validates each remaining pair with cache-source and transfer counters.
+`benchmark/trials.jsonl` includes each attempt, and `benchmark/summary.json`
+reports streamed TTFT, response latency, and KV transfer bytes for complete
+valid pairs. The check isolates CPU restore and completed prefetch without
+foreground admission pressure or trace replay.
+
+### Live SSD restore benchmark
+
+`PREFETCH_SOURCE=ssd` enables the vLLM filesystem tier in the same paired
+benchmark. Use a bounded CPU tier so the fill request removes the complete
+primed prefix from both GPU and CPU while its SSD replica remains available.
+The runner waits for the filesystem jobs to drain before measuring. It
+checks disk-sourced cache hits and filesystem read bytes independently from
+CPU-to-GPU transfer bytes. Both arms use the same five-second lead by default.
+
+```bash
+MODE=yarn PREFETCH_SOURCE=ssd PREFETCH_PAIRS=8 PREFETCH_PREFIX=8192 \
+  CAP=10240 MAX_MODEL_LEN=10240 CPU_BYTES=536870912 \
+  OUT=results/live-prefetch-ab-ssd-yarn-8k-new \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python bash run_live.sh
+```
+
+For 36K, use `PREFETCH_PREFIX=36864 CAP=40960 MAX_MODEL_LEN=40960` and
+`CPU_BYTES=2281701376`. For a single isolated verification, replace
+`PREFETCH_PAIRS=8` with `PREFETCH_CHECK=1`. The launcher records the mounted
+filesystem and removes its temporary SSD files at teardown. During
+restoration, vLLM promotes KV from SSD into its host tier and uploads it to
+GPU. The two byte counters describe those two legs of the transfer.
+
+### Lead-time and abandonment sweep
+
+Set `LEAD_BENCH=1` on the isolated launcher. It tests demand at 0, 500,
+1,500, and 3,000 ms after typing, a no-signal control, and withdrawal at
+100 or 3,000 ms. Foreground submissions follow the deadline even while
+prefetch is running. The report records cache readiness at that deadline,
+foreground TTFT, cancellations, and total bytes transferred during the trial.
+Set `LEAD_REPEATS`, `LEAD_OFFSETS_MS`, and `LEAD_ABANDON_MS` to run a larger
+sweep with custom offsets in milliseconds. Quote offset lists as in
+`LEAD_OFFSETS_MS="0 250 500 1000"`. KV bytes moved before cancellation remain
+in the report. The `cancellations` count records completed cancel actions,
+which can race with a finished prefetch. The controller's feedback reason
+shows whether an in-flight warmup was actually aborted.
+For large SSD sweeps, use several fresh-engine batches with distinct `LEAD_SEED`
+values. The filesystem tier keeps unique KV files until teardown. Set
+`LEAD_MIN_DISK_FREE_MIB` to stop before the next trial when the filesystem
+reaches your free-space reserve. Raw and summary logs preserve completed trials.
+When rerunning an interrupted repetition, use `LEAD_FIRST_REPETITION` with the
+corresponding `LEAD_SEED` to keep its case order and synthetic prompts.
+
+```bash
+MODE=yarn PREFETCH_SOURCE=ssd LEAD_BENCH=1 PREFETCH_PREFIX=36864 \
+  CAP=40960 MAX_MODEL_LEN=40960 CPU_BYTES=2281701376 \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python OUT=results/prefetch-lead-new bash run_live.sh
+```
+
+### Matched streamed trace replay
+
+Run the same capped window twice with `TRACE_SIGNALS=0` and
+`TRACE_SIGNALS=1`, in fresh engines with matching settings. Both arms
+stream through the adapter. The output includes per-request prompt hashes,
+TTFT, requests sent over 50 ms behind the trace schedule, time-weighted
+GPU prefix-cache occupancy from KV events, and engine transfer counters.
+The controller log records timestamped cache actions and adapter outcomes.
+Match action IDs and compare the outcome timestamp with the follow-up
+request's `sent_at` to check whether prefetch completed before submission.
+Set `ENABLE_SSD=1` with `MODE=yarn` to include the filesystem tier in both arms.
+The launcher configures the controller for the active adapter's operations.
+The HTTP adapter can prefetch and cancel. The scheduler hook also supports
+GPU demotion with a complete backing replica and GPU-only eviction.
+
+```bash
+for signals in 0 1; do
+  MODE=yarn TRACE_STREAM=1 TRACE_SIGNALS="$signals" HOURS=0.05 SPEED=2 \
+    KEEP_LONG=1 CAP=16384 MAX_MODEL_LEN=16384 CPU_BYTES=6442450944 \
+    TRACE_GPU_KV_BYTES=1610612736 VLLM_PYTHON=/path/to/vllm-venv/bin/python \
+    OUT="results/live-trace-$signals-new" bash run_live.sh
+done
+python3 benchmarks/compare_live_trace.py \
+  --control results/live-trace-0-new/replay --signals results/live-trace-1-new/replay \
+  --out results/live-trace-comparison-new.json
+```
+
+The comparison reports TTFT on successful requests whose prompt hashes
+agree across the two arms. Engine telemetry covers the entire run.
+
+#### Typing and withdrawal comparison
+
+Use `TRACE_TYPING=0` to omit only typing. Use `TRACE_TYPING=1` for the original
+signal stream. For the third arm, add `TRACE_WITHDRAWALS=/path/to/withdrawals.json`
+to inject synthetic typing followed by away for the same session. The manifest
+is a JSON list with `session_id`, `typing_at`, and `away_at` in absolute trace
+seconds. Put each pair in a gap after a same-session request without an
+intervening request or signal. Original requests and lifecycle signals are
+replayed in every arm. Only the JSONL output labels the injected signals.
+
+Keep the replay speed, trace windows, prompt seed, and GPU/CPU/SSD settings
+fixed across arms. Run on fresh engines and compare all three with the same
+matched prompt set.
+
+```bash
+python3 benchmarks/compare_live_trace.py \
+  --control results/live-withdrawals-01/busy-control/replay \
+  --signals results/live-withdrawals-01/busy-original/replay \
+  --interrupted results/live-withdrawals-01/busy-interrupted/replay \
+  --out results/live-withdrawals-01/busy-comparison.json
+```
+
+The comparison reports whether a typing hint saw an active request, a GPU
+hit, an evictable off-GPU replica, or no evictable replica. It links prefetch
+feedback to the next request or withdrawal deadline by action ID. Scheduled
+time to first token includes any delay in submitting the request. Transfer
+and GPU holding measurements cover the whole arm. The isolated withdrawal
+sweep provides per-trial byte counts for abandoned hints.
+
+The recorded pilot has 31 matched prompts across quiet and busy windows.
+The quiet follow-up shows the SSD prefetch benefit with and without an
+earlier synthetic withdrawal. The busy window shows the cost of running
+with one narrow host tier and a nearly full GPU cache. [Live withdrawal replay report](../results/live-withdrawals-01/report.md)
+
+### Figures and insights for the report
+
+| Figure or table | What to show | How to interpret it |
+|---|---|---|
+| [Live lead time and readiness](../figures/live-prefetch-lead.png) | Median TTFT and fraction fully on GPU at each lead, with an on-demand reference line per prefix length | CPU needs less warning. At 36K the first fully ready tested points were 600 ms for CPU and 2.5 s for SSD. Use the readiness panel to show that some TTFT benefit begins while restoration is still running. |
+| [Live withdrawal bytes](../figures/live-prefetch-withdrawal.png) | Mean SSD reads and GPU uploads per synthetic withdrawal, shown as separate transfer legs | A 36K SSD withdrawal at 500 ms incurred 1.97 GiB of SSD reads per trial with zero reported GPU upload. Cancellation completion alone cannot measure saved I/O. |
+| [Matched live trace table](../results/overnight-2026-12-15/report.md) | Follow-up TTFT, measured lead, and completed prefetch, including the windows with zero prefetch | The selected 16K window verified both restore paths. The observed benefit depends on having an eligible cache when typing arrives. Preserve the sample count and cap. |
+| [Simulator Pareto chart](../results/typing-stress-01/recovery-cache-pareto.pdf) and [migration-bytes chart](../results/typing-stress-01/kv-migration-by-policy.pdf) | Recovery delay versus GPU cache held, with a separate chart for data movement | The simulator measures extra prefix-recovery delay. Use the live plots for measured TTFT and label synthetic interruption scenarios explicitly. |
+
+Regenerate the two live figures with the corrected sweep aggregate. The tests
+model explicit withdrawal timing. The trace's exported typing hints all have a
+later request, so use the synthetic experiments to illustrate possible costs.
+
+```bash
+.venv/bin/python benchmarks/plot_live_prefetch.py
+```
+
+### Opt-in engine admission and eviction smoke
+
+`ENGINE_HOOKS=1` loads the PARK scheduler extension for vLLM 0.35 with one
+KV cache group. The adapter places a foreground capacity hold before forwarding
+the completion, using an upper bound from the prompt and generation limit.
+The scheduler reads requests from a private mailbox before admission or
+a scheduling step. It checks for other references before evicting the
+specific GPU blocks. Demotion requires an existing complete CPU or SSD
+replica. The adapter waits for the KV removal events before reporting success.
+If the scheduler is idle, commands are processed at the next request.
+
+```bash
+ENGINE_HOOK_CHECK=1 CAP=2048 MAX_MODEL_LEN=2048 CPU_BYTES=536870912 \
+  ADAPTER_GPU_BYTES=100663296 TRACE_GPU_KV_BYTES=268435456 \
+  VLLM_PYTHON=/path/to/vllm-venv/bin/python OUT=results/live-hooks-new bash run_live.sh
+```
+
+The smoke gives PARK a smaller budget than the engine to isolate targeted
+eviction from vLLM's natural eviction. It verifies a backed GPU-to-CPU demotion.
+The scheduler still owns admission, so requests can proceed while a PARK
+capacity hold is active.
+
 ## Dataset-aware logical replay pilot
 
 [Replay script](../benchmarks/replay_events.py) compares LRU, TTL tuned on training

@@ -1,0 +1,1 @@
+{"adapter": "park-vllm", "listen": "http://127.0.0.1:18310/v1/completions", "controller": "http://127.0.0.1:18765", "vllm": "http://127.0.0.1:18300/v1/completions", "kv_events": "ipc:///tmp/park-kv-BIeFbe/events.sock", "calibration_id": "yarn-128k:42ffdbf405f2921e", "engine": "new-vllm-offloading"}

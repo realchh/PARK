@@ -1,0 +1,17 @@
+{"adapter": "park-vllm", "listen": "http://127.0.0.1:18310/v1/completions", "controller": "http://127.0.0.1:18765", "vllm": "http://127.0.0.1:18300/v1/completions", "kv_events": "ipc:///tmp/park-kv-x49XNU/events.sock", "calibration_id": "yarn-128k:42ffdbf405f2921e", "engine": "new-vllm-offloading"}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/nwibawa/CS854/PARK/adapter/__main__.py", line 194, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/nwibawa/CS854/PARK/adapter/__main__.py", line 180, in main
+    with ThreadingHTTPServer((host, port), Handler) as server:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socketserver.py", line 457, in __init__
+    self.server_bind()
+  File "/usr/lib/python3.12/http/server.py", line 136, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/usr/lib/python3.12/socketserver.py", line 473, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 98] Address already in use

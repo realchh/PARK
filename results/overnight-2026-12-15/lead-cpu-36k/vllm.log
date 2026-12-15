@@ -1,0 +1,42 @@
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38] 
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38]        █     █     █▄   ▄█
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.35.0
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38]   █▄█▀ █     █     █     █  model   /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:38] 
+(APIServer pid=447608) INFO 12-15 02:29:46 [startup.py:96] non-default args: {'model_tag': '/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02', 'enable_prompt_tokens_details': True, 'enable_scale_out': True, 'host': '127.0.0.1', 'port': 18300, 'model': '/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02', 'dtype': 'float16', 'revision': '0396a76181e127dfc13e5c5ec48a8cee09938b02', 'max_model_len': 40960, 'enforce_eager': True, 'served_model_name': ['/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02'], 'hf_overrides': {'max_position_embeddings': 131072, 'use_sliding_window': False, 'sliding_window': None, 'rope_parameters': {'factor': 4.0, 'original_max_position_embeddings': 32768, 'rope_theta': 1000000, 'rope_type': 'yarn'}}, 'gpu_memory_utilization': 0.5, 'kv_cache_memory_bytes': 2356150272, 'enable_prefix_caching': True, 'max_num_seqs': 2, 'kv_transfer_config': KVTransferConfig(kv_connector='OffloadingConnector', engine_id='5161a76a-a8cd-4f5f-8000-f96ead35ffa0', kv_buffer_device='cuda', kv_role='kv_both', kv_port=14579, kv_connector_extra_config={'cpu_bytes_to_use': 6442450944, 'self_describing_kv_events': True}, kv_connector_module_path=None, enable_permute_local_kv=False, kv_load_failure_policy='fail'), 'kv_events_config': KVEventsConfig(enable_kv_cache_events=True, publisher='zmq', endpoint='ipc:///tmp/park-kv-x49XNU/events.sock', replay_endpoint=None, buffer_steps=10000, hwm=100000, max_queue_size=100000, topic='kv-events')}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 123, in <module>
+    main()
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 117, in main
+    args.dispatch_function(args)
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 157, in cmd
+    uvloop.run(run_server(args))
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/uvloop/__init__.py", line 93, in run
+    return __asyncio.run(
+           ^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "uvloop/loop.pyx", line 1514, in uvloop.loop.Loop.run_until_complete
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+    return await main
+           ^^^^^^^^^^
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/launchers/api_server/entry.py", line 175, in run_server
+    listen_address, sock = setup_server(args, reuse_port=False)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/tracing/otel.py", line 175, in sync_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/launchers/launcher.py", line 387, in setup_server
+    sock = create_server_socket(sock_addr, reuse_port=reuse_port)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/park-vllm-035.rYW1q5/lib/python3.12/site-packages/vllm/entrypoints/launchers/launcher.py", line 361, in create_server_socket
+    sock.bind(addr)
+OSError: [Errno 98] Address already in use

@@ -1,0 +1,1 @@
+{"url": "http://127.0.0.1:18765/events", "run_id": "live-engine-hooks-01", "calibration_id": "legacy-native-16k:d377674176ed1be3", "calibration_profile": "legacy", "max_calibrated_tokens": 16384, "mode": "signals accepted; engine feedback/execution must be provided by adapter"}

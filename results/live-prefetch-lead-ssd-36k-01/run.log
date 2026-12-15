@@ -1,0 +1,137 @@
+started pid=424392 log=results/live-prefetch-lead-ssd-36k-01/controller.log: python3 -m park.receiver --run-id live-prefetch-lead-ssd-36k-01 --port 18765 --calibration-root results --profile yarn-128k --max-prefix-tokens 40960
+controller ready
+calibration_id=yarn-128k:42ffdbf405f2921e
+started pid=424401 log=results/live-prefetch-lead-ssd-36k-01/vllm.log: env CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1 /tmp/park-vllm-035.rYW1q5/bin/python -m vllm.entrypoints.cli.main serve /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --host 127.0.0.1 --port 18300 --enable-scale-out --served-model-name /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --enable-prefix-caching --enable-prompt-tokens-details --max-model-len 40960 --max-num-seqs 2 --dtype float16 --gpu-memory-utilization 0.5 --kv-transfer-config {"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"cpu_bytes_to_use": 2281701376, "self_describing_kv_events": true, "spec_name": "TieringOffloadingSpec", "secondary_tiers": [{"type":"fs","root_dir":"/home/nwibawa/CS854/PARK/results/park-ssd-OXQFeb","enable_kv_events":true,"locality":"LOCAL"}]}} --kv-events-config {"enable_kv_cache_events":true,"publisher":"zmq","endpoint":"ipc:///tmp/park-kv-bjEKQi/events.sock","topic":"kv-events"} --enforce-eager --hf-overrides {"max_position_embeddings":131072,"use_sliding_window":false,"sliding_window":null,"rope_parameters":{"factor":4.0,"original_max_position_embeddings":32768,"rope_theta":1000000,"rope_type":"yarn"}} --kv-cache-memory-bytes 2356150272 --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02
+vllm ready
+started pid=424899 log=results/live-prefetch-lead-ssd-36k-01/adapter.log: /tmp/park-vllm-035.rYW1q5/bin/python -m adapter --controller http://127.0.0.1:18765 --vllm http://127.0.0.1:18300/v1/completions --kv-events ipc:///tmp/park-kv-bjEKQi/events.sock --probe-session park-readiness-047ae4976b2745d9a51ade1f0cd40ef4 --listen 127.0.0.1:18310 --gpu-bytes 8589934592 --cpu-bytes 2281701376 --calibration-id yarn-128k:42ffdbf405f2921e --model /home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02 --max-model-len 40960 --stream-id engine:live-prefetch-lead-ssd-36k-01 --ssd-bytes 53687091200
+adapter subscriber ready
+adapter KV event probe ready
+no_signal at 3000 ms: 2065.4916050843894
+lead at 0 ms: 2047.4540968425572
+lead at 500 ms: 1553.676076233387
+lead at 1500 ms: 612.021628767252
+lead at 3000 ms: 169.77646993473172
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 3000 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 1, 'result_prefetch_rejected': 0, 'issued_cancel': 0, 'result_cancel_completed': 0, 'result_cancel_rejected': 0}
+abandoned at 100 ms: {'issued_prefetch': 1, 'result_prefetch_completed': 0, 'result_prefetch_rejected': 0, 'issued_cancel': 1, 'result_cancel_completed': 1, 'result_cancel_rejected': 0}
+lead at 3000 ms: 181.6171440295875
+lead at 1500 ms: 696.4072617702186
+lead at 500 ms: 1788.177631329745
+lead at 0 ms: 2052.1437330171466
+no_signal at 3000 ms: 2084.0698019601405
+{
+  "settings": {
+    "controller": "http://127.0.0.1:18765",
+    "adapter": "http://127.0.0.1:18310",
+    "vllm": "http://127.0.0.1:18300",
+    "model": "/home/nwibawa/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B/snapshots/0396a76181e127dfc13e5c5ec48a8cee09938b02",
+    "prefix_tokens": 36864,
+    "fill_tokens": 40959,
+    "source": "ssd",
+    "leads_ms": [
+      0,
+      500,
+      1500,
+      3000
+    ],
+    "abandon_ms": [
+      100,
+      3000
+    ],
+    "repeats": 2,
+    "timeout": 25,
+    "out": "results/live-prefetch-lead-ssd-36k-01/lead-benchmark",
+    "calibration": {
+      "calibration_id": "yarn-128k:42ffdbf405f2921e",
+      "calibration_profile": "yarn-128k",
+      "model_revision": "0396a76181e127dfc13e5c5ec48a8cee09938b02",
+      "max_calibrated_tokens": 130816,
+      "engine_snapshot_revision": 1,
+      "pending_actions": 0,
+      "stats": {}
+    }
+  },
+  "groups": [
+    {
+      "case": "no_signal",
+      "offset_ms": 3000,
+      "trials": 2,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2074.780703522265,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 0,
+      "trials": 2,
+      "gpu_ready": 0,
+      "median_ttft_ms": 2049.798914929852,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 500,
+      "trials": 2,
+      "gpu_ready": 0,
+      "median_ttft_ms": 1670.926853781566,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 0,
+      "cancellations": 1
+    },
+    {
+      "case": "lead",
+      "offset_ms": 1500,
+      "trials": 2,
+      "gpu_ready": 0,
+      "median_ttft_ms": 654.2144452687353,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 0,
+      "cancellations": 0
+    },
+    {
+      "case": "lead",
+      "offset_ms": 3000,
+      "trials": 2,
+      "gpu_ready": 2,
+      "median_ttft_ms": 175.69680698215961,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 2,
+      "cancellations": 0
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 100,
+      "trials": 2,
+      "gpu_ready": 0,
+      "median_ttft_ms": null,
+      "total_load_bytes": 0,
+      "total_disk_read_bytes": 0,
+      "prefetch_completed": 0,
+      "cancellations": 2
+    },
+    {
+      "case": "abandoned",
+      "offset_ms": 3000,
+      "trials": 2,
+      "gpu_ready": 2,
+      "median_ttft_ms": null,
+      "total_load_bytes": 4220518400,
+      "total_disk_read_bytes": 4220518400,
+      "prefetch_completed": 2,
+      "cancellations": 0
+    }
+  ],
+  "invalid_trials": 0
+}
+tearing down…
+run_live.sh: line 116: 424401 Killed                  setsid "$@" > "$log" 2>&1

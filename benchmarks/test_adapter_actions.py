@@ -99,6 +99,39 @@ class KvIndexTests(unittest.TestCase):
         self.assertEqual(index.session_entry('sess').tokens, 96)
         self.assertEqual(index.session_entry('sess').cache_key, 'd')
 
+    def test_evicted_prefixes_and_empty_sessions_are_pruned(self):
+        index = KvEventIndex()
+        for i in range(100):
+            sid, key = f'session-{i}', f'hash-{i}'
+            index.apply_batch([stored(sid, [key])])
+            index.apply_batch([removed([key])])
+        self.assertEqual(index.known_sessions(), [])
+        self.assertEqual(index._prefixes, {})
+        self.assertEqual(index._prefix_children, {})
+        self.assertEqual(index._sessions_by_hash, {})
+
+    def test_pruning_keeps_ancestors_of_resident_blocks_and_tracked_sessions(self):
+        index = KvEventIndex()
+        index.apply_batch([stored(None, ['a', 'b'])])
+        index.apply_batch([removed(['a'])])
+        self.assertIn('a', index._prefixes)
+        index.apply_batch([stored('sess', ['c'], parent='b'), stored(None, ['a'])])
+        self.assertEqual(index.session_entry('sess').tokens, 48)
+        index.apply_batch([removed(['c'])])
+        self.assertIn('c', index._prefixes)
+        index.drop_session('sess')
+        self.assertNotIn('c', index._prefixes)
+        index.apply_batch([SimpleNamespace(__struct_tag__='AllBlocksCleared')])
+        self.assertEqual(index._prefixes, {})
+
+    def test_reparenting_can_prune_an_unused_alias(self):
+        index = KvEventIndex()
+        index.apply_batch([stored(None, ['a', 'b'], block_size=32)])
+        index.apply_batch([removed(['a'])])
+        index.apply_batch([stored('sess', ['b'], block_size=64)])
+        self.assertNotIn('a', index._prefixes)
+        self.assertEqual(index.session_entry('sess').tokens, 64)
+
 
 class ActionExecutorTests(unittest.TestCase):
     def setUp(self):
@@ -153,6 +186,86 @@ class ActionExecutorTests(unittest.TestCase):
             self.assertEqual(self.executor.progress(), [])
             self.index.apply_batch([removed(['a', 'b'])])
             self.assertEqual(self.executor.progress()[0].status, 'completed')
+
+    def test_gpu_release_timeout_withdraws_only_unclaimed_commands(self):
+        clock = [0.0]
+        self.executor.clock = lambda: clock[0]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.executor.eviction = EvictionMailbox(root)
+            release = self._action(action_id='release', kind='release', target=None)
+            self.assertEqual(self.executor.accept(release).status, 'accepted')
+            job = self.executor.pending['release'].eviction_job
+            clock[0] = 180.
+            result, = self.executor.progress()
+            self.assertEqual((result.status, result.reason), ('rejected', 'eviction_queue_timeout'))
+            self.assertFalse((root / f'{job}.request').exists())
+            self.assertEqual(self.executor.pending, {})
+            self.assertIn('gpu', self.index.session_physical_tiers('sess'))
+
+            release = self._action(action_id='claimed', kind='release', target=None)
+            self.assertEqual(self.executor.accept(release).status, 'accepted')
+            job = self.executor.pending['claimed'].eviction_job
+            (root / f'{job}.request').rename(root / f'{job}.claimed')
+            clock[0] += 180.
+            self.assertEqual(self.executor.progress(), [])
+            self.index.apply_batch([removed(['a', 'b'])])
+            atomic_json(root / f'{job}.result', {'reason': 'evicted_gpu_prefix', 'blocks': 2})
+            self.assertEqual(self.executor.progress()[0].status, 'completed')
+
+    def test_failed_pressure_cleans_up_both_completion_paths(self):
+        self.executor.eviction = object()
+        for stream in (False, True):
+            with self.subTest(stream=stream):
+                events = []
+                holds = []
+
+                def pressure(tier, size, **kwargs):
+                    holds.append(size)
+                    if size:
+                        raise TimeoutError('pressure reply lost')
+                    return []
+
+                client = SimpleNamespace(post_engine_event=lambda event: events.append(event) or [],
+                                         post_snapshot=lambda snapshot: [], post_pressure=pressure)
+                snapshots = SnapshotBuilder(self.index, gpu_capacity_bytes=10**9, cpu_capacity_bytes=10**9)
+                loop = ControlLoop(client, self.engine, self.index, snapshots, self.executor)
+                body = {'user': 'user', 'request_id': 'demand', 'prompt': [1]}
+                with self.assertRaisesRegex(TimeoutError, 'pressure reply lost'):
+                    if stream:
+                        with loop.stream_completion(body):
+                            self.fail('Failed admission must not open a stream.')
+                    else:
+                        loop.handle_completion(body)
+                self.assertEqual([(event.kind, event.request_id) for event in events],
+                                 [('request_started', 'demand'), ('request_finished', 'demand')])
+                self.assertEqual(holds, [64 * BYTES_PER_TOKEN, 0])
+                self.assertEqual(loop._admission_holds, {})
+                self.assertEqual(self.engine.inflight_sessions, set())
+                self.assertFalse(self.engine.foreground.is_set())
+
+    def test_lost_start_and_finish_replies_leave_cleanup_retryable(self):
+        calls = []
+
+        def post_event(event):
+            calls.append(event)
+            if len(calls) == 1:
+                raise TimeoutError('start reply lost')
+            if len(calls) == 2:
+                raise TimeoutError('finish reply lost')
+            return []
+
+        client = SimpleNamespace(post_engine_event=post_event, post_snapshot=lambda snapshot: [],
+                                 post_pressure=lambda *args, **kwargs: [], get_actions=lambda: [])
+        snapshots = SnapshotBuilder(self.index, gpu_capacity_bytes=10**9, cpu_capacity_bytes=10**9)
+        loop = ControlLoop(client, self.engine, self.index, snapshots, self.executor)
+        with self.assertRaisesRegex(TimeoutError, 'start reply lost'):
+            loop.handle_completion({'user': 'user', 'request_id': 'demand', 'prompt': [1]})
+        self.assertEqual(self.engine.inflight_sessions, set())
+        loop.poll_kv_events(SimpleNamespace(poll=lambda: False))
+        self.assertEqual([event.kind for event in calls], ['request_started', 'request_finished', 'request_finished'])
+        self.assertIs(calls[1], calls[2])
+        self.assertFalse(loop._pending_finishes)
 
     def test_stream_preserves_tokens_and_recovers_lifecycle_when_client_stops(self):
         controller = SimpleNamespace(events=[], post_snapshot=lambda snapshot: [],

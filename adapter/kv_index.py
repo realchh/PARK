@@ -4,6 +4,7 @@ Targets new vLLM (session_id on BlockStored, medium GPU/CPU/STORAGE, ZMQ publish
 """
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -52,6 +53,8 @@ class KvEventIndex:
         # A hash identifies a cumulative token prefix. Different reuse events
         # can describe that hash with different spans, parents, or batch sizes.
         self._prefixes: dict[str, tuple[str | None, int]] = {}
+        self._prefix_children: Counter[str] = Counter()
+        self._sessions_by_hash: dict[str, set[str]] = defaultdict(set)
 
     @staticmethod
     def _placement(event: Any) -> tuple:
@@ -68,14 +71,16 @@ class KvEventIndex:
         objects with the same attribute names. Returns True if anything changed.
         """
         changed = False
+        removed = set()
+        prune = set()
         for event in events:
             if getattr(event, 'locality', None) == 'REMOTE':
                 continue
             name = getattr(event, 'type', None) or getattr(event, '__struct_tag__', None) or type(event).__name__
             if name in ('BlockStored', 'BlockStoredEvent'):
-                changed |= self._store(event, ts=ts)
+                changed |= self._store(event, ts=ts, prune=prune)
             elif name in ('BlockRemoved', 'BlockRemovedEvent'):
-                changed |= self._remove(event)
+                changed |= self._remove(event, removed)
             elif name == 'AllBlocksCleared':
                 # vLLM emits this event when resetting the GPU prefix cache.
                 for block_hash, placements in list(self._blocks.items()):
@@ -85,9 +90,21 @@ class KvEventIndex:
                             changed = True
                     if not placements:
                         del self._blocks[block_hash]
+                        removed.add(block_hash)
+        # A removal and its reannouncement may share a batch. Decide liveness
+        # after applying both, using only sessions affected by final removals.
+        affected = {sid for key in removed if key not in self._blocks
+                    for sid in self._sessions_by_hash.get(key, ())}
+        for sid in affected:
+            state = self._sessions[sid]
+            if not any(key in self._blocks for key in state.block_hashes):
+                del self._sessions[sid]
+                self._unlink_session(sid, state.block_hashes)
+                prune.update(state.block_hashes)
+        self._prune_prefixes(prune | removed)
         return changed
 
-    def _store(self, event: Any, *, ts: float | None) -> bool:
+    def _store(self, event: Any, *, ts: float | None, prune: set[str]) -> bool:
         placement = self._placement(event)
         hashes = [_hash_key(h) for h in event.block_hashes]
         if not hashes:
@@ -115,10 +132,17 @@ class KvEventIndex:
                     previous_offset = self._prefixes[previous_parent][1] if previous_parent is not None else 0
                     if offset < previous_offset:
                         self._prefixes[block_hash] = (parent_key, extent)
+                        if previous_parent is not None:
+                            self._unlink_parent(previous_parent)
+                            prune.add(previous_parent)
+                        if parent_key is not None:
+                            self._prefix_children[parent_key] += 1
                 offset = extent
             elif offset is not None:
                 offset += block_size
                 self._prefixes[block_hash] = (parent_key, offset)
+                if parent_key is not None:
+                    self._prefix_children[parent_key] += 1
             parent_key = block_hash
 
         session_id = getattr(event, 'session_id', None)
@@ -132,13 +156,20 @@ class KvEventIndex:
             while key is not None:
                 chain.append(key)
                 key = self._prefixes[key][0]
+            old = set(state.block_hashes)
+            new = set(chain)
+            detached = old - new
+            self._unlink_session(session_id, detached)
+            prune.update(detached)
+            for key in new - old:
+                self._sessions_by_hash[key].add(session_id)
             state.block_hashes = list(reversed(chain))
             state.tokens = self._prefixes[tip][1]
         if ts is not None:
             state.last_used_at = max(state.last_used_at, ts)
         return True
 
-    def _remove(self, event: Any) -> bool:
+    def _remove(self, event: Any, removed: set[str]) -> bool:
         placement = self._placement(event)
         changed = False
         for raw_hash in event.block_hashes:
@@ -150,7 +181,31 @@ class KvEventIndex:
             changed = True
             if not placements:
                 del self._blocks[block_hash]
+                removed.add(block_hash)
         return changed
+
+    def _unlink_session(self, session_id: str, hashes: Iterable[str]) -> None:
+        for key in hashes:
+            sessions = self._sessions_by_hash[key]
+            sessions.remove(session_id)
+            if not sessions:
+                del self._sessions_by_hash[key]
+
+    def _unlink_parent(self, parent: str) -> None:
+        self._prefix_children[parent] -= 1
+        if not self._prefix_children[parent]:
+            del self._prefix_children[parent]
+
+    def _prune_prefixes(self, candidates: Iterable[str]) -> None:
+        pending = list(candidates)
+        while pending:
+            key = pending.pop()
+            if key in self._blocks or key in self._sessions_by_hash or key in self._prefix_children:
+                continue
+            parent, _ = self._prefixes.pop(key, (None, 0))
+            if parent is not None:
+                self._unlink_parent(parent)
+                pending.append(parent)
 
     def media_for(self, block_hash: str) -> set[str]:
         return {placement[0] for placement in self._blocks.get(block_hash, ())}
@@ -213,7 +268,10 @@ class KvEventIndex:
         return list(state.block_hashes)
 
     def drop_session(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
+        state = self._sessions.pop(session_id, None)
+        if state is not None:
+            self._unlink_session(session_id, state.block_hashes)
+            self._prune_prefixes(state.block_hashes)
 
     def known_sessions(self) -> list[str]:
         return sorted(self._sessions)

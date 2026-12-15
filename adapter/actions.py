@@ -191,15 +191,19 @@ class ActionExecutor:
 
     def _eviction_result(self, item: PendingAction) -> ActionResult | None:
         result = self.eviction.result(item.eviction_job)
-        if result is None:
-            return None
         action = item.action
+        expired = self.clock() - item.accepted_at >= self.prefetch_timeout_s
+        if result is None:
+            if expired and self.eviction.withdraw(item.eviction_job):
+                return ActionResult(action.action_id, 'rejected', 'eviction_queue_timeout')
+            # A claimed command can still mutate GPU state. Wait for its result.
+            return None
         if result['reason'] not in ('evicted_gpu_prefix', 'gpu_prefix_absent'):
             self.eviction.forget(item.eviction_job)
             return ActionResult(action.action_id, 'rejected', result['reason'])
         entry = self.index.session_entry(action.session_id)
         if self._entry_matches(action, entry) and 'gpu' in entry.tiers:
-            if self.clock() - item.accepted_at < self.prefetch_timeout_s:
+            if not expired:
                 return None
             self.eviction.forget(item.eviction_job)
             return ActionResult(action.action_id, 'rejected', 'eviction_event_timeout')

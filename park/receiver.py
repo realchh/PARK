@@ -168,7 +168,8 @@ def main(argv=None):
         supported_actions = {('prefetch', 'cpu'), ('prefetch', 'ssd'), ('cancel', None)}
         if a.adapter_mode == 'vllm-scheduler':
             supported_actions.update({('demote', 'gpu'), ('release', 'gpu')})
-    controller = Controller(costs, calibration_id=identity, supported_actions=supported_actions)
+    controller = Controller(costs, calibration_id=identity, supported_actions=supported_actions,
+                            gpu_demotion_requires_backing=a.adapter_mode == 'vllm-scheduler')
     router = Router(controller, a.run_id, trace_actions=a.trace_actions)
     with ControllerServer(('127.0.0.1', a.port), router) as server:
         print(json.dumps({'url': f'http://127.0.0.1:{server.server_port}/events',

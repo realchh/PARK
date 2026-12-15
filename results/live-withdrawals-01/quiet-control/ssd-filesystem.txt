@@ -1,0 +1,2 @@
+SOURCE         FSTYPE TARGET
+/dev/nvme0n1p2 ext4   /

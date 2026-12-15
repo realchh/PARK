@@ -53,6 +53,8 @@ PREFETCH_SOURCE=${PREFETCH_SOURCE:-}   # cpu or ssd, defaults to ssd in SSD mode
 PREFETCH_LEAD_MS=${PREFETCH_LEAD_MS:-}
 TRACE_STREAM=${TRACE_STREAM:-0}
 TRACE_SIGNALS=${TRACE_SIGNALS:-1}
+TRACE_TYPING=${TRACE_TYPING:-1}
+TRACE_WITHDRAWALS=${TRACE_WITHDRAWALS:-}
 TRACE_GPU_KV_BYTES=${TRACE_GPU_KV_BYTES:-}
 ENGINE_HOOKS=${ENGINE_HOOKS:-0}     # opt-in scheduler-side GPU eviction
 ENGINE_HOOK_CHECK=${ENGINE_HOOK_CHECK:-0}
@@ -331,6 +333,8 @@ REPLAY=("$VLLM_PYTHON" benchmarks/run_replay.py
 [[ -n "$SESSIONS" ]] && REPLAY+=(--sessions "$SESSIONS")
 [[ "$KEEP_LONG" == 1 ]] && REPLAY+=(--keep-long)
 [[ "$TRACE_SIGNALS" == 0 ]] && REPLAY+=(--no-signals)
+[[ "$TRACE_TYPING" == 0 ]] && REPLAY+=(--no-typing)
+[[ -n "$TRACE_WITHDRAWALS" ]] && REPLAY+=(--synthetic-withdrawals "$TRACE_WITHDRAWALS")
 if [[ "$TRACE_STREAM" == 1 ]]; then
   REPLAY+=(--stream --status-url "http://127.0.0.1:$CONTROLLER_PORT/status"
     --metrics-url "http://127.0.0.1:$VLLM_PORT/metrics")

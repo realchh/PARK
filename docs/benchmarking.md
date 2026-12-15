@@ -792,6 +792,57 @@ python3 benchmarks/compare_live_trace.py \
 The comparison reports TTFT on successful requests whose prompt hashes
 agree across the two arms. Engine telemetry covers the entire run.
 
+#### Typing and withdrawal comparison
+
+Use `TRACE_TYPING=0` to omit only typing. Use `TRACE_TYPING=1` for the original
+signal stream. For the third arm, add `TRACE_WITHDRAWALS=/path/to/withdrawals.json`
+to inject synthetic typing followed by away for the same session. The manifest
+is a JSON list with `session_id`, `typing_at`, and `away_at` in absolute trace
+seconds. Put each pair in a gap after a same-session request without an
+intervening request or signal. Original requests and lifecycle signals are
+replayed in every arm. Only the JSONL output labels the injected signals.
+
+Keep the replay speed, trace windows, prompt seed, and GPU/CPU/SSD settings
+fixed across arms. Run on fresh engines and compare all three with the same
+matched prompt set.
+
+```bash
+python3 benchmarks/compare_live_trace.py \
+  --control results/live-withdrawals-01/busy-control/replay \
+  --signals results/live-withdrawals-01/busy-original/replay \
+  --interrupted results/live-withdrawals-01/busy-interrupted/replay \
+  --out results/live-withdrawals-01/busy-comparison.json
+```
+
+The comparison reports whether a typing hint saw an active request, a GPU
+hit, an evictable off-GPU replica, or no evictable replica. It links prefetch
+feedback to the next request or withdrawal deadline by action ID. Scheduled
+time to first token includes any delay in submitting the request. Transfer
+and GPU holding measurements cover the whole arm. The isolated withdrawal
+sweep provides per-trial byte counts for abandoned hints.
+
+The recorded pilot has 31 matched prompts across quiet and busy windows.
+The quiet follow-up shows the SSD prefetch benefit with and without an
+earlier synthetic withdrawal. The busy window shows the cost of running
+with one narrow host tier and a nearly full GPU cache. [Live withdrawal replay report](../results/live-withdrawals-01/report.md)
+
+### Figures and insights for the report
+
+| Figure or table | What to show | How to interpret it |
+|---|---|---|
+| [Live lead time and readiness](../figures/live-prefetch-lead.png) | Median TTFT and fraction fully on GPU at each lead, with an on-demand reference line per prefix length | CPU needs less warning. At 36K the first fully ready tested points were 600 ms for CPU and 2.5 s for SSD. Use the readiness panel to show that some TTFT benefit begins while restoration is still running. |
+| [Live withdrawal bytes](../figures/live-prefetch-withdrawal.png) | Mean SSD reads and GPU uploads per synthetic withdrawal, shown as separate transfer legs | A 36K SSD withdrawal at 500 ms incurred 1.97 GiB of SSD reads per trial with zero reported GPU upload. Cancellation completion alone cannot measure saved I/O. |
+| [Matched live trace table](../results/overnight-2026-12-15/report.md) | Follow-up TTFT, measured lead, and completed prefetch, including the windows with zero prefetch | The selected 16K window verified both restore paths. The observed benefit depends on having an eligible cache when typing arrives. Preserve the sample count and cap. |
+| [Simulator Pareto chart](../results/typing-stress-01/recovery-cache-pareto.pdf) and [migration-bytes chart](../results/typing-stress-01/kv-migration-by-policy.pdf) | Recovery delay versus GPU cache held, with a separate chart for data movement | The simulator measures extra prefix-recovery delay. Use the live plots for measured TTFT and label synthetic interruption scenarios explicitly. |
+
+Regenerate the two live figures with the corrected sweep aggregate. The tests
+model explicit withdrawal timing. The trace's exported typing hints all have a
+later request, so use the synthetic experiments to illustrate possible costs.
+
+```bash
+.venv/bin/python benchmarks/plot_live_prefetch.py
+```
+
 ### Opt-in engine admission and eviction smoke
 
 `ENGINE_HOOKS=1` loads the PARK scheduler extension for vLLM 0.35 with one

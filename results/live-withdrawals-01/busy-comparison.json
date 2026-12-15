@@ -1,0 +1,384 @@
+{
+  "requests_per_arm": 27,
+  "all_successful": 27,
+  "identical_prompt_requests": 27,
+  "arms": {
+    "no_typing": {
+      "matched_p50_ttft_ms": 20042.826,
+      "matched_p95_ttft_ms": 75896.72259999998,
+      "matched_p95_scheduled_to_first_token_ms": 125906.4871,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 436784,
+          "host_cached_tokens": 0,
+          "disk_cached_tokens": 141760,
+          "device_cached_tokens": 51712,
+          "load_bytes": 8129085440,
+          "store_bytes": 12687245312,
+          "disk_read_bytes": 156507832320,
+          "disk_write_bytes": 5706874880
+        },
+        "controller_stats_delta": {},
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 959133405.2773727,
+        "observed_gpu_cache_byte_seconds": 258286111193.115,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 1071
+      },
+      "requests": {
+        "sent": 27,
+        "errors": 0,
+        "sessions": 6,
+        "capped_requests": 27,
+        "capped_sessions": 6,
+        "prompt_tokens": 436784,
+        "cached_tokens": 193472,
+        "output_mismatch": 0,
+        "max_late_ms": 138533.001,
+        "wall_s": 268.529,
+        "ttft_samples": 27,
+        "ttft_p50_ms": 20042.826,
+        "ttft_p95_ms": 75896.723,
+        "schedule_late_over_50ms": 14
+      },
+      "sent_signals": {
+        "sent": 27,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 7.797,
+        "wall_s": 111.684
+      },
+      "typing_eligibility": {},
+      "typing_outcomes": []
+    },
+    "original": {
+      "matched_p50_ttft_ms": 19054.837,
+      "matched_p95_ttft_ms": 81700.93189999998,
+      "matched_p95_scheduled_to_first_token_ms": 181671.75909999997,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 469426,
+          "host_cached_tokens": 0,
+          "disk_cached_tokens": 64704,
+          "device_cached_tokens": 85632,
+          "load_bytes": 3710386176,
+          "store_bytes": 15975579648,
+          "disk_read_bytes": 350071816192,
+          "disk_write_bytes": 5714214912
+        },
+        "controller_stats_delta": {
+          "issued_prefetch": 2,
+          "result_completed": 1,
+          "result_prefetch_completed": 1,
+          "result_rejected": 1,
+          "result_prefetch_rejected": 1
+        },
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 962451844.6974285,
+        "observed_gpu_cache_byte_seconds": 270342119865.5625,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 1117
+      },
+      "requests": {
+        "sent": 27,
+        "errors": 0,
+        "sessions": 6,
+        "capped_requests": 27,
+        "capped_sessions": 6,
+        "prompt_tokens": 436784,
+        "cached_tokens": 132928,
+        "output_mismatch": 0,
+        "max_late_ms": 187281.894,
+        "wall_s": 280.088,
+        "ttft_samples": 27,
+        "ttft_p50_ms": 19054.837,
+        "ttft_p95_ms": 81700.932,
+        "schedule_late_over_50ms": 16
+      },
+      "sent_signals": {
+        "sent": 34,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 6.903,
+        "wall_s": 111.685
+      },
+      "typing_eligibility": {
+        "no_evictable_replica": 1,
+        "request_active": 5,
+        "off_gpu_replica": 1
+      },
+      "typing_outcomes": [
+        {
+          "seq": 1,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "no_evictable_replica",
+          "issued": [],
+          "next_request_round": 81,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 9,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 82,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 10,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "9609222537f04be385f4f418ff294720:1",
+              "source": "ssd",
+              "completed_before_deadline": true,
+              "feedback": [
+                "accepted",
+                "completed"
+              ],
+              "cancellation_feedback": []
+            },
+            {
+              "action_id": "9609222537f04be385f4f418ff294720:2",
+              "source": "ssd",
+              "completed_before_deadline": false,
+              "feedback": [
+                "accepted",
+                "rejected"
+              ],
+              "cancellation_feedback": []
+            }
+          ],
+          "next_request_round": 42,
+          "completed_before_follow_up": true
+        },
+        {
+          "seq": 15,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 43,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 23,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 83,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 29,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 43,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 33,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 83,
+          "completed_before_follow_up": false
+        }
+      ]
+    },
+    "interrupted": {
+      "matched_p50_ttft_ms": 25960.562,
+      "matched_p95_ttft_ms": 95488.90379999994,
+      "matched_p95_scheduled_to_first_token_ms": 157270.6061,
+      "engine": {
+        "metric_delta": {
+          "prompt_tokens": 485747,
+          "host_cached_tokens": 2560,
+          "disk_cached_tokens": 123840,
+          "device_cached_tokens": 23936,
+          "load_bytes": 7248281600,
+          "store_bytes": 16331571200,
+          "disk_read_bytes": 215899701248,
+          "disk_write_bytes": 5714214912
+        },
+        "controller_stats_delta": {
+          "issued_prefetch": 4,
+          "issued_cancel": 1,
+          "result_completed": 3,
+          "result_cancel_completed": 1,
+          "result_prefetch_completed": 2,
+          "result_rejected": 1,
+          "result_prefetch_rejected": 1
+        },
+        "pending_actions_at_end": 0,
+        "mean_observed_gpu_cache_bytes": 959750363.2790878,
+        "observed_gpu_cache_byte_seconds": 258231175319.71997,
+        "peak_observed_gpu_cache_bytes": 1001914368,
+        "occupancy_samples": 1070
+      },
+      "requests": {
+        "sent": 27,
+        "errors": 0,
+        "sessions": 6,
+        "capped_requests": 27,
+        "capped_sessions": 6,
+        "prompt_tokens": 436784,
+        "cached_tokens": 116608,
+        "output_mismatch": 0,
+        "max_late_ms": 142746.635,
+        "wall_s": 268.213,
+        "ttft_samples": 27,
+        "ttft_p50_ms": 25960.562,
+        "ttft_p95_ms": 95488.904,
+        "schedule_late_over_50ms": 13
+      },
+      "sent_signals": {
+        "sent": 38,
+        "errors": 0,
+        "first_error": null,
+        "max_late_ms": 7.923,
+        "wall_s": 111.685
+      },
+      "typing_eligibility": {
+        "no_evictable_replica": 1,
+        "off_gpu_replica": 2,
+        "request_active": 6
+      },
+      "typing_outcomes": [
+        {
+          "seq": 1,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "no_evictable_replica",
+          "issued": [],
+          "next_request_round": 81,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 8,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": true,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "616c95ee35fd483eb5602f0afb226ad6:1",
+              "source": "ssd",
+              "completed_before_deadline": false,
+              "feedback": [
+                "accepted"
+              ],
+              "cancellation_feedback": [
+                "accepted",
+                "completed"
+              ]
+            }
+          ],
+          "next_request_round": 42,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 11,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 82,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 12,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "off_gpu_replica",
+          "issued": [
+            {
+              "action_id": "616c95ee35fd483eb5602f0afb226ad6:3",
+              "source": "ssd",
+              "completed_before_deadline": true,
+              "feedback": [
+                "accepted",
+                "completed"
+              ],
+              "cancellation_feedback": []
+            },
+            {
+              "action_id": "616c95ee35fd483eb5602f0afb226ad6:4",
+              "source": "ssd",
+              "completed_before_deadline": false,
+              "feedback": [
+                "accepted",
+                "rejected"
+              ],
+              "cancellation_feedback": []
+            },
+            {
+              "action_id": "616c95ee35fd483eb5602f0afb226ad6:5",
+              "source": "ssd",
+              "completed_before_deadline": false,
+              "feedback": [
+                "accepted",
+                "completed"
+              ],
+              "cancellation_feedback": []
+            }
+          ],
+          "next_request_round": 42,
+          "completed_before_follow_up": true
+        },
+        {
+          "seq": 17,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 43,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 23,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": true,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 83,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 27,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": 83,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 33,
+          "session_id": "codex:3775404d-00a1-6161-e05b-59fdb0ada69d",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": null,
+          "completed_before_follow_up": false
+        },
+        {
+          "seq": 37,
+          "session_id": "codex:dba27afa-1dcd-0365-ec81-94f357ca1888",
+          "synthetic": false,
+          "eligibility": "request_active",
+          "issued": [],
+          "next_request_round": null,
+          "completed_before_follow_up": false
+        }
+      ]
+    }
+  }
+}

@@ -9,10 +9,10 @@ import unittest
 import urllib.error
 import urllib.request
 
-from emit_events import load_signals
+from emit_events import Signal, load_signals
 from busy_windows import busy_windows
 from generate_requests import History, http_client, load_requests, read_completion_stream, run
-from run_replay import replay, window
+from run_replay import load_withdrawals, replay, window
 from mock_vllm import MockVLLM
 
 COLUMNS = ['time', 'kind', 'sid', 'round_index', 'input_tokens', 'output_tokens',
@@ -76,6 +76,29 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(sorted(sessions), ['a', 'b'])
         result = run(sessions, http_client(self.url), 'test-model', speed=1e6, cap=180)
         self.assertEqual((result['sent'], result['errors'], result['capped_requests']), (4, 0, 0))
+
+    def test_withdrawals_stay_in_gaps_and_do_not_overlap(self):
+        requests, _ = load_requests(self.csv)
+        signals = load_signals(self.csv)
+        manifest = self.csv.with_suffix('.json')
+        manifest.write_text(json.dumps([{'session_id': 'a', 'typing_at': 3, 'away_at': 6}]))
+        self.assertEqual([(hint.kind, hint.trace_time) for hint in load_withdrawals(manifest, requests, signals, 0, 10)],
+                         [('typing', 3), ('away', 6)])
+        for extra, error in (({'typing_at': 4, 'away_at': 5}, 'overlaps'),
+                             ({'typing_at': 8, 'away_at': 9}, 'before another')):
+            with self.subTest(extra=extra):
+                manifest.write_text(json.dumps([{'session_id': 'a', 'typing_at': 3, 'away_at': 6},
+                                                {'session_id': 'a', **extra}]))
+                with self.assertRaisesRegex(ValueError, error):
+                    load_withdrawals(manifest, requests, signals, 0, 10)
+
+    def test_interleaved_withdrawal_uses_source_time_for_sequence(self):
+        sent = []
+        signals = [Signal(1, 'a', 'awaiting'), Signal(4, 'a', 'typing'),
+                   Signal(2, 'a', 'typing'), Signal(3, 'a', 'away')]
+        replay({}, signals, sent.append, None, 'test-model', speed=1e6, lead_s=0)
+        self.assertEqual([(row['seq'], row['kind'], row['trace_time']) for row in sent],
+                         [(0, 'awaiting', 1), (1, 'typing', 2), (2, 'away', 3), (3, 'typing', 4)])
 
     def test_emitter_drops_and_samples_the_same_sessions(self):
         self.assertEqual({s.session_id for s in load_signals(self.csv, drop_over=180)}, {'a'})

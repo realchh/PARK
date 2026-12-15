@@ -9,11 +9,12 @@ Writes <out>/requests.jsonl, <out>/signals.jsonl and <out>/summary.json (setting
 import argparse
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 import threading
 import time
 
-from emit_events import emit, http_sender, load_signals
+from emit_events import Signal, emit, http_sender, load_signals
 from generate_requests import CAP, http_client, load_requests, run
 
 
@@ -28,6 +29,31 @@ def window(sessions, signals, start, hours):
     return dict(by_session), [s for s in signals if start <= s.trace_time < end]
 
 
+def load_withdrawals(path, sessions, signals, start, end):
+    """Load synthetic typing/away pairs in gaps of the unmodified trace."""
+    placements = defaultdict(set)
+    for signal in signals:
+        placements[signal.session_id].add(signal.trace_time)
+    synthetic = []
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list) or not rows:
+        raise ValueError('Expected a nonempty list of withdrawal pairs.')
+    previous_away = {}
+    for row in sorted(rows, key=lambda row: row['typing_at']):
+        sid, typing, away = row['session_id'], row['typing_at'], row['away_at']
+        if (sid not in sessions or not math.isfinite(typing) or not math.isfinite(away)
+                or not start <= typing < away < end):
+            raise ValueError(f'Withdrawal must be inside the window for a replayed session: {row}')
+        times = [request.trace_time for request in sessions[sid]]
+        if not any(t < typing for t in times) or any(typing <= t <= away for t in times):
+            raise ValueError(f'Withdrawal must follow a request and finish before another: {row}')
+        if typing <= previous_away.get(sid, -math.inf) or any(typing <= t <= away for t in placements[sid]):
+            raise ValueError(f'Withdrawal overlaps another signal: {row}')
+        previous_away[sid] = away
+        synthetic.extend((Signal(typing, sid, 'typing'), Signal(away, sid, 'away')))
+    return synthetic
+
+
 def replay(sessions, signals, send_signal, post_request, model, speed=1.0, delay_ms=0.0,
            cap=CAP, seed=0, t0=0.0, lead_s=1.0, request_log=None):
     """Start both streams lead_s seconds from now with trace time t0 at that instant."""
@@ -37,7 +63,8 @@ def replay(sessions, signals, send_signal, post_request, model, speed=1.0, delay
 
     def signals_thread():
         try:
-            out['signals'] = emit(signals, send_signal, speed, delay_ms, t0=t0, start=start)
+            ordered = sorted(signals, key=lambda signal: signal.trace_time)
+            out['signals'] = emit(ordered, send_signal, speed, delay_ms, t0=t0, start=start)
         except Exception as exc:
             signal_errors.append(exc)
 
@@ -93,6 +120,7 @@ def observe_replay(run_replay, status_url, metrics_url, output):
         'controller_stats_delta': {key: v - initial_stats.get(key, 0) for key, v in final_status['stats'].items()},
         'pending_actions_at_end': final_status.get('pending_actions'),
         'mean_observed_gpu_cache_bytes': byte_seconds / (samples[-1][0] - samples[0][0]),
+        'observed_gpu_cache_byte_seconds': byte_seconds,
         'peak_observed_gpu_cache_bytes': max(v for _, v in samples),
         'occupancy_samples': len(samples),
     }
@@ -115,6 +143,9 @@ def main():
     ap.add_argument('--delay-ms', type=float, default=0.0, help='fixed network delay per signal')
     ap.add_argument('--stream', action='store_true', help='Collect TTFT from streamed completion token IDs')
     ap.add_argument('--no-signals', action='store_true', help='Replay the same workload without editor events')
+    typing_mode = ap.add_mutually_exclusive_group()
+    typing_mode.add_argument('--no-typing', action='store_true', help='Omit typing while keeping other trace signals')
+    typing_mode.add_argument('--synthetic-withdrawals', type=Path, help='JSON list of session_id, typing_at, and away_at pairs')
     ap.add_argument('--status-url')
     ap.add_argument('--metrics-url')
     ap.add_argument('--out', type=Path, required=True, help='new output directory')
@@ -122,11 +153,26 @@ def main():
     args = ap.parse_args()
     if bool(args.status_url) != bool(args.metrics_url):
         ap.error('Supply both --status-url and --metrics-url to collect engine observations.')
+    if args.no_signals and (args.no_typing or args.synthetic_withdrawals):
+        ap.error('--no-signals cannot be combined with typing ablations.')
 
     drop_over = None if args.keep_long else args.cap
     sessions, dropped = load_requests(args.events, args.sessions, args.seed, drop_over)
     signals = load_signals(args.events, args.sessions, args.seed, drop_over)
     sessions, signals = window(sessions, signals, args.start, args.hours)
+    if args.no_signals:
+        signals = []
+    elif args.no_typing:
+        signals = [signal for signal in signals if signal.kind != 'typing']
+    synthetic = []
+    if args.synthetic_withdrawals:
+        try:
+            synthetic = load_withdrawals(args.synthetic_withdrawals, sessions, signals,
+                                          args.start, args.start + args.hours * 3600)
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            ap.error(f'Invalid synthetic withdrawal manifest: {exc}')
+        signals += synthetic
+    synthetic_keys = {(signal.session_id, signal.trace_time, signal.kind) for signal in synthetic}
     requests = sum(len(rs) for rs in sessions.values())
     print(f'window {args.start:.0f} s + {args.hours:g} h: {requests} requests from {len(sessions)} sessions, '
           f'{len(signals)} signals ({len(dropped)} sessions over {args.cap} tokens dropped); '
@@ -144,11 +190,13 @@ def main():
 
         def send_signal(body):
             send(body)
+            if (body['session_id'], body['trace_time'], body['kind']) in synthetic_keys:
+                body = {**body, 'synthetic': True}
             signal_log.write(json.dumps(body) + '\n')
             signal_log.flush()
 
         def run_trace():
-            return replay(sessions, [] if args.no_signals else signals, send_signal,
+            return replay(sessions, signals, send_signal,
                           http_client(args.vllm_url, stream=args.stream), args.model,
                           args.speed, args.delay_ms, args.cap, args.seed, t0=args.start,
                           request_log=request_log)
